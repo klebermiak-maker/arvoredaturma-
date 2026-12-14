@@ -1,0 +1,6 @@
+{
+  "name": "Árvore da Turma — Natal 3D & AR",
+  "description": "Árvore de Natal 3D interativa em WebGL com luzes sincronizadas à música natalina, personalização digital de enfeites, Realidade Aumentada (WebXR e Câmera), mensagens personalizadas com IA e Galeria da Turma.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
