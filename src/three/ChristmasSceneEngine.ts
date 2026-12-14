@@ -41,6 +41,7 @@ const _tmpMat4 = new THREE.Matrix4();
 const _tmpQuat = new THREE.Quaternion();
 const _tmpScale = new THREE.Vector3();
 const _rayMouse = new THREE.Vector2();
+const STROBE_PALETTE = [0xffffff, 0xffd966, 0xff4d6d, 0x56f0b0, 0x6ecaff] as const;
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -87,7 +88,16 @@ export class ChristmasSceneEngine {
     garland: true,
     cascadeLights: true,
     ledStrips: true,
+    winterBreeze: true,
   };
+  private breezeStrength = 1.0;
+  private ledPhase = 0;
+  private ledSpeed = 1.0;
+  private readonly glowBasePositions: [number, number, number][] = [
+    [0.0, 1.35, 0.75],
+    [-0.55, 2.2, -0.45],
+    [0.0, 3.65, 0.15],
+  ];
 
   // Particle systems
   private snowPoints: THREE.Points;
@@ -931,6 +941,16 @@ export class ChristmasSceneEngine {
   public setLedStripConfig(config: LedStripConfig): void {
     const isRainbow = config.theme === 'rainbow';
     const brightness = THREE.MathUtils.clamp(config.brightness, 0.35, 1.5);
+    this.ledSpeed = THREE.MathUtils.clamp(config.speed ?? 1.0, 0.2, 3.5);
+
+    const patternMap: Record<LedStripConfig['pattern'], number> = {
+      wave: 0,
+      pulse: 1,
+      chase: 2,
+      twinkle: 3,
+      strobe: 4,
+    };
+    const patternIndex = patternMap[config.pattern] ?? 0;
 
     const colA = new THREE.Color();
     const colB = new THREE.Color();
@@ -952,6 +972,7 @@ export class ChristmasSceneEngine {
     for (const mat of this.tree.ledStripMaterials) {
       mat.uniforms.uRainbowMix.value = isRainbow ? 1.0 : 0.0;
       mat.uniforms.uBrightness.value = brightness;
+      mat.uniforms.uPattern.value = patternIndex;
       mat.uniforms.uColorA.value.copy(colA);
       mat.uniforms.uColorB.value.copy(colB);
       mat.uniforms.uColorC.value.copy(colC);
@@ -1221,25 +1242,44 @@ export class ChristmasSceneEngine {
       this.callbacks.onAudioMetrics([...metrics.bands]);
     }
 
+    // 0. Smoothly damp winter breeze strength so toggling is graceful
+    this.breezeStrength = THREE.MathUtils.damp(
+      this.breezeStrength,
+      this.effects.winterBreeze ? 1.0 : 0.0,
+      4.5,
+      dt
+    );
+
     // 1. Update Fairy Lights, Cascading Twinkle Curtain & Contour LED Strips
     this.updateFairyLights(elapsed, metrics);
     if (this.tree.cascadeGroup.visible) {
       this.updateCascadeLights(elapsed, metrics);
     }
     if (this.tree.ledStripsGroup.visible) {
+      this.ledPhase += dt * this.ledSpeed;
       const isPlaying = this.audio.getIsPlaying();
       const energy = isPlaying ? metrics.energy : 0.12;
-      const beat = isPlaying ? metrics.beatPulse : 0;
+      let beat = isPlaying ? metrics.beatPulse : 0;
+      if (this.lightPattern === 'beat-strobe') {
+        const previewHz = (metrics.currentBpm / 60) * 2;
+        const previewStrobe = Math.pow(Math.max(0, 1 - ((elapsed * previewHz) % 1) * 2.2), 1.6);
+        const strobeFlash = isPlaying ? metrics.fastBeatPulse : previewStrobe;
+        beat = Math.max(beat, strobeFlash * 1.35);
+      }
       for (const mat of this.tree.ledStripMaterials) {
         mat.uniforms.uTime.value = elapsed;
+        mat.uniforms.uLedPhase.value = this.ledPhase;
         mat.uniforms.uEnergy.value = energy;
         mat.uniforms.uBeat.value = beat;
+        mat.uniforms.uBreeze.value = this.breezeStrength;
       }
     }
 
-    // 2. Gentle topper breathing & rotation
+    // 2. Gentle topper breathing & rotation (with extra crisp strobe punch in beat-strobe mode)
     if (this.tree.topperAnchor.children.length > 0) {
-      const pulse = 1 + metrics.beatPulse * 0.14 + Math.sin(elapsed * 2.4) * 0.03;
+      const strobeTopper =
+        this.lightPattern === 'beat-strobe' ? metrics.fastBeatPulse * 0.18 : 0;
+      const pulse = 1 + metrics.beatPulse * 0.14 + strobeTopper + Math.sin(elapsed * 2.4) * 0.03;
       this.tree.topperAnchor.scale.setScalar(pulse);
       this.tree.topperAnchor.rotation.y = Math.sin(elapsed * 0.85) * 0.25;
     }
@@ -1281,7 +1321,9 @@ export class ChristmasSceneEngine {
     if (this.snowPoints.visible) {
       const posAttr = this.snowPoints.geometry.attributes.position as THREE.BufferAttribute;
       const count = this.snowPositions.length / 3;
-      const wind = Math.sin(elapsed * 0.45) * 0.18;
+      const wind =
+        Math.sin(elapsed * 0.45) * 0.18 +
+        this.breezeStrength * (0.14 + 0.12 * Math.sin(elapsed * 0.72));
       for (let i = 0; i < count; i++) {
         let x = this.snowPositions[i * 3] + (this.snowVelocities[i * 3] + wind) * dt;
         let y = this.snowPositions[i * 3 + 1] + this.snowVelocities[i * 3 + 1] * dt;
@@ -1381,6 +1423,18 @@ export class ChristmasSceneEngine {
     const bulbs = this.tree.fairyBulbs;
     const isPlaying = this.audio.getIsPlaying();
     const beatBoost = isPlaying ? metrics.beatPulse * 1.1 + metrics.energy * 0.9 : 0;
+    const breeze = this.breezeStrength;
+    const gust = 0.68 + 0.32 * Math.sin(elapsed * 0.65) + 0.14 * Math.sin(elapsed * 1.38);
+
+    const isStrobeMode = this.lightPattern === 'beat-strobe';
+    const previewHz = (metrics.currentBpm / 60) * 2;
+    const previewCycle = elapsed * previewHz;
+    const previewStep = Math.floor(previewCycle);
+    const previewFlash = Math.pow(Math.max(0, 1 - (previewCycle % 1) * 2.3), 1.6);
+    const strobeStep = isPlaying ? metrics.beatCounter : previewStep;
+    const strobeFlash = isPlaying
+      ? Math.min(1.4, metrics.fastBeatPulse * 1.15 + metrics.treble * 0.35)
+      : previewFlash;
 
     for (let i = 0; i < bulbs.length; i++) {
       const b = bulbs[i];
@@ -1394,6 +1448,22 @@ export class ChristmasSceneEngine {
           ? 0.35 + bandVal * 1.35 + metrics.beatPulse * 0.55
           : 0.45 + idleTwinkle * 0.65;
         _tmpColor.copy(b.baseColor).multiplyScalar(intensity);
+      } else if (isStrobeMode) {
+        // High-energy rhythmic strobe locked to fast musical beats (alternating tiers & banks)
+        const bank = (i + Math.floor(b.heightNorm * 5)) % 2;
+        const isActiveBank = bank === strobeStep % 2;
+        const isFullDownbeatFlash = strobeStep % 4 === 0 && strobeFlash > 0.72;
+        if (isFullDownbeatFlash) {
+          intensity = 0.4 + strobeFlash * 1.65;
+          _tmpColor.setHex(0xfff7e6).multiplyScalar(intensity);
+        } else if (isActiveBank) {
+          intensity = 0.16 + strobeFlash * 1.85;
+          const colorHex = STROBE_PALETTE[(strobeStep + (i % 2)) % STROBE_PALETTE.length];
+          _tmpColor.setHex(colorHex).multiplyScalar(intensity);
+        } else {
+          intensity = 0.12 + strobeFlash * 0.22;
+          _tmpColor.copy(b.baseColor).multiplyScalar(intensity);
+        }
       } else if (this.lightPattern === 'golden-cascade') {
         const wave = Math.sin(b.heightNorm * 12.0 - elapsed * 4.2) * 0.5 + 0.5;
         intensity = 0.35 + Math.pow(wave, 1.8) * (1.2 + beatBoost * 0.6);
@@ -1411,9 +1481,22 @@ export class ChristmasSceneEngine {
 
       this.tree.fairyBulbsMesh.setColorAt(i, _tmpColor);
 
-      const bulbScale = 0.85 + Math.min(0.65, intensity * 0.32);
+      const bulbScale = isStrobeMode
+        ? 0.72 + Math.min(0.95, intensity * 0.44)
+        : 0.85 + Math.min(0.65, intensity * 0.32);
       _tmpScale.setScalar(bulbScale);
-      _tmpMat4.compose(b.basePos, _tmpQuat.identity(), _tmpScale);
+
+      // Gentle winter breeze pendular sway (stronger on higher outer boughs, zero GC)
+      if (breeze > 0.001) {
+        const amp = (0.016 + b.heightNorm * 0.024) * gust * breeze;
+        const swayX = Math.sin(elapsed * 1.55 + b.basePos.y * 1.8 + b.phase) * amp;
+        const swayZ = Math.cos(elapsed * 1.28 + b.basePos.x * 1.6 + b.phase * 0.7) * amp * 0.82;
+        const swayY = Math.sin(elapsed * 2.3 + b.phase * 1.4) * amp * 0.28;
+        _tmpVec3.set(b.basePos.x + swayX, b.basePos.y + swayY, b.basePos.z + swayZ);
+      } else {
+        _tmpVec3.copy(b.basePos);
+      }
+      _tmpMat4.compose(_tmpVec3, _tmpQuat.identity(), _tmpScale);
       this.tree.fairyBulbsMesh.setMatrixAt(i, _tmpMat4);
     }
 
@@ -1422,11 +1505,26 @@ export class ChristmasSceneEngine {
       this.tree.fairyBulbsMesh.instanceColor.needsUpdate = true;
     }
 
-    // Pulse interior glow lights with audio
+    // Pulse & gently sway interior glow lights with the winter breeze
     this.tree.treeGlowLights.forEach((light, idx) => {
       const base = idx === 2 ? 2.1 : 1.5;
       const sway = Math.sin(elapsed * 2.6 + idx * 2.1) * 0.25;
-      light.intensity = base + sway + beatBoost * 1.4;
+      if (isStrobeMode) {
+        const activeLight = strobeStep % 3 === idx || strobeStep % 4 === 0;
+        light.intensity = activeLight ? 0.85 + strobeFlash * 4.4 : 0.45;
+      } else {
+        light.intensity = base + sway + beatBoost * 1.4;
+      }
+      const [gx, gy, gz] = this.glowBasePositions[idx];
+      if (breeze > 0.001) {
+        light.position.set(
+          gx + Math.sin(elapsed * 1.35 + idx * 1.7) * 0.075 * gust * breeze,
+          gy + Math.sin(elapsed * 1.9 + idx) * 0.025 * breeze,
+          gz + Math.cos(elapsed * 1.15 + idx * 2.1) * 0.065 * gust * breeze
+        );
+      } else {
+        light.position.set(gx, gy, gz);
+      }
     });
   }
 
@@ -1434,12 +1532,24 @@ export class ChristmasSceneEngine {
     const nodes = this.tree.cascadeNodes;
     const isPlaying = this.audio.getIsPlaying();
     const beatEnergy = isPlaying ? metrics.beatPulse * 0.95 + metrics.treble * 1.1 : 0;
+    const posAttr = this.tree.cascadeHaloPoints.geometry.attributes
+      .position as THREE.BufferAttribute;
+    const haloPosArr = posAttr.array as Float32Array;
     const colorAttr = this.tree.cascadeHaloPoints.geometry.attributes
       .color as THREE.BufferAttribute;
     const haloArr = colorAttr.array as Float32Array;
 
     // Flowing downward waterfall speed accelerates gently with musical energy
     const cascadeSpeed = 0.72 + (isPlaying ? metrics.energy * 0.65 : 0);
+    const breeze = this.breezeStrength;
+    const gust = 0.66 + 0.34 * Math.sin(elapsed * 0.65) + 0.16 * Math.sin(elapsed * 1.42);
+    const isStrobeMode = this.lightPattern === 'beat-strobe';
+    const previewHz = (metrics.currentBpm / 60) * 2;
+    const previewCycle = elapsed * previewHz;
+    const strobeStep = isPlaying ? metrics.beatCounter : Math.floor(previewCycle);
+    const strobeFlash = isPlaying
+      ? Math.min(1.4, metrics.fastBeatPulse * 1.18 + metrics.treble * 0.35)
+      : Math.pow(Math.max(0, 1 - (previewCycle % 1) * 2.3), 1.6);
 
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
@@ -1452,24 +1562,45 @@ export class ChristmasSceneEngine {
         // Bright comet head with silky exponential tail
         const comet = Math.exp(-dist * 5.2);
         const microTwinkle = 0.55 + 0.45 * Math.sin(elapsed * 9.5 + n.phase * 3.0);
-        const intensity = 0.25 + comet * (1.25 + beatEnergy * 0.65) + microTwinkle * 0.22;
+        const intensity = isStrobeMode
+          ? 0.14 + strobeFlash * (strobeStep % 2 === 0 ? 1.8 : 0.75)
+          : 0.25 + comet * (1.25 + beatEnergy * 0.65) + microTwinkle * 0.22;
 
         _tmpColor.setRGB(
           Math.min(1.8, 1.0 * intensity),
-          Math.min(1.5, 0.76 * intensity),
-          Math.min(1.1, 0.34 * intensity)
+          Math.min(1.6, (isStrobeMode ? 0.9 : 0.76) * intensity),
+          Math.min(1.5, (isStrobeMode ? 0.75 : 0.34) * intensity)
         );
 
-        const s = 0.7 + comet * 0.85 + beatEnergy * 0.25;
+        const s = isStrobeMode
+          ? 0.65 + strobeFlash * 0.95
+          : 0.7 + comet * 0.85 + beatEnergy * 0.25;
         _tmpScale.setScalar(s);
-        _tmpMat4.compose(n.basePos, _tmpQuat.identity(), _tmpScale);
+        if (breeze > 0.001) {
+          const trunkFlutter = 0.004 * gust * breeze;
+          _tmpVec3.set(
+            n.basePos.x + Math.sin(elapsed * 1.4 + n.phase) * trunkFlutter,
+            n.basePos.y,
+            n.basePos.z + Math.cos(elapsed * 1.2 + n.phase) * trunkFlutter
+          );
+        } else {
+          _tmpVec3.copy(n.basePos);
+        }
+        _tmpMat4.compose(_tmpVec3, _tmpQuat.identity(), _tmpScale);
         this.tree.cascadeBulbsMesh.setMatrixAt(i, _tmpMat4);
         this.tree.cascadeBulbsMesh.setColorAt(i, _tmpColor);
 
-        const hBright = Math.min(1.0, 0.22 + comet * 0.88 + beatEnergy * 0.25);
+        haloPosArr[i * 3] = _tmpVec3.x;
+        haloPosArr[i * 3 + 1] = _tmpVec3.y;
+        haloPosArr[i * 3 + 2] = _tmpVec3.z;
+
+        const hBright = Math.min(
+          1.0,
+          isStrobeMode ? 0.12 + strobeFlash * 0.92 : 0.22 + comet * 0.88 + beatEnergy * 0.25
+        );
         haloArr[i * 3] = 1.0 * hBright;
-        haloArr[i * 3 + 1] = 0.76 * hBright;
-        haloArr[i * 3 + 2] = 0.36 * hBright;
+        haloArr[i * 3 + 1] = (isStrobeMode ? 0.9 : 0.76) * hBright;
+        haloArr[i * 3 + 2] = (isStrobeMode ? 0.72 : 0.36) * hBright;
       } else {
         // Staggered sparkling waterfall droplets cascading down each branch curtain
         const strandOffset = (n.strandIndex * 0.19) % 1.0;
@@ -1481,9 +1612,26 @@ export class ChristmasSceneEngine {
         const droplet = Math.exp(-dist * 6.8);
         const secondaryWave = Math.exp(-(((dist + 0.5) % 1.0)) * 9.0) * 0.55;
         const sparkle = Math.pow(Math.max(0, Math.sin(elapsed * 11.0 + n.phase * 5.3)), 4) * 0.65;
-        const glow = 0.14 + (droplet + secondaryWave) * (1.35 + beatEnergy * 0.75) + sparkle;
+        let glow = 0.14 + (droplet + secondaryWave) * (1.35 + beatEnergy * 0.75) + sparkle;
 
-        if (this.lightPattern === 'rainbow-chase') {
+        if (isStrobeMode) {
+          const activeStrand = (n.strandIndex + Math.floor(n.stepNorm * 3)) % 2 === strobeStep % 2;
+          const downbeatAll = strobeStep % 4 === 0 && strobeFlash > 0.7;
+          glow = downbeatAll
+            ? 0.28 + strobeFlash * 1.9
+            : activeStrand
+              ? 0.12 + strobeFlash * 1.75
+              : 0.08 + strobeFlash * 0.18;
+          if (downbeatAll) {
+            _tmpColor.setRGB(1.0, 0.98, 0.92).multiplyScalar(glow);
+          } else if (strobeStep % 3 === 0) {
+            _tmpColor.setRGB(0.65, 0.92, 1.0).multiplyScalar(glow);
+          } else if (strobeStep % 3 === 1) {
+            _tmpColor.setRGB(1.0, 0.84, 0.42).multiplyScalar(glow);
+          } else {
+            _tmpColor.setRGB(1.0, 0.42, 0.56).multiplyScalar(glow);
+          }
+        } else if (this.lightPattern === 'rainbow-chase') {
           const hue = (n.stepNorm * 0.65 + n.strandIndex * 0.08 + elapsed * 0.18) % 1;
           _tmpColor.setHSL(hue, 0.88, 0.68).multiplyScalar(glow);
         } else if (this.lightPattern === 'music-sync') {
@@ -1497,11 +1645,31 @@ export class ChristmasSceneEngine {
           _tmpColor.setRGB(1.0, 0.87, 0.58).multiplyScalar(glow);
         }
 
-        const s = 0.58 + droplet * 0.95 + sparkle * 0.55 + beatEnergy * 0.2;
+        const s = isStrobeMode
+          ? 0.52 + Math.min(1.25, glow * 0.62)
+          : 0.58 + droplet * 0.95 + sparkle * 0.55 + beatEnergy * 0.2;
         _tmpScale.setScalar(s);
-        _tmpMat4.compose(n.basePos, _tmpQuat.identity(), _tmpScale);
+
+        // Soft hanging-curtain winter breeze oscillation (ripples smoothly down each strand)
+        if (breeze > 0.001) {
+          const hangWeight = 0.32 + n.stepNorm * 0.68;
+          const strandSway = 0.044 * hangWeight * gust * breeze;
+          const wavePhase = elapsed * 1.48 - n.stepNorm * 2.1 + n.strandIndex * 0.55;
+          const dx = Math.sin(wavePhase) * strandSway + 0.012 * hangWeight * gust * breeze;
+          const dz = Math.cos(wavePhase * 0.86 + 0.6) * strandSway * 0.78;
+          const dy = Math.sin(wavePhase * 1.6) * 0.01 * hangWeight * breeze;
+          _tmpVec3.set(n.basePos.x + dx, n.basePos.y + dy, n.basePos.z + dz);
+        } else {
+          _tmpVec3.copy(n.basePos);
+        }
+
+        _tmpMat4.compose(_tmpVec3, _tmpQuat.identity(), _tmpScale);
         this.tree.cascadeBulbsMesh.setMatrixAt(i, _tmpMat4);
         this.tree.cascadeBulbsMesh.setColorAt(i, _tmpColor);
+
+        haloPosArr[i * 3] = _tmpVec3.x;
+        haloPosArr[i * 3 + 1] = _tmpVec3.y;
+        haloPosArr[i * 3 + 2] = _tmpVec3.z;
 
         const hClamp = Math.min(1.0, glow * 0.78);
         haloArr[i * 3] = Math.min(1.0, _tmpColor.r * 0.85 * hClamp);
@@ -1514,6 +1682,7 @@ export class ChristmasSceneEngine {
     if (this.tree.cascadeBulbsMesh.instanceColor) {
       this.tree.cascadeBulbsMesh.instanceColor.needsUpdate = true;
     }
+    posAttr.needsUpdate = true;
     colorAttr.needsUpdate = true;
   }
 

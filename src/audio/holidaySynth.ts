@@ -205,6 +205,9 @@ export class HolidayAudioEngine {
   private nextNoteTime = 0;
   private timerId: number | null = null;
   private beatPulse = 0;
+  private fastBeatPulse = 0;
+  private beatCounter = 0;
+  private playGeneration = 0;
 
   private readonly metrics: AudioMetrics = {
     bass: 0,
@@ -212,6 +215,9 @@ export class HolidayAudioEngine {
     treble: 0,
     energy: 0,
     beatPulse: 0,
+    fastBeatPulse: 0,
+    beatCounter: 0,
+    currentBpm: 138,
     bands: [0, 0, 0, 0, 0, 0, 0, 0],
   };
 
@@ -268,13 +274,17 @@ export class HolidayAudioEngine {
     const ctx = this.ensureContext();
     if (this.isPlaying) return;
     this.isPlaying = true;
+    this.playGeneration += 1;
     this.stepIndex = 0;
+    this.beatCounter = 0;
     this.nextNoteTime = ctx.currentTime + 0.05;
     this.scheduler();
   }
 
   public stop(): void {
     this.isPlaying = false;
+    this.playGeneration += 1;
+    this.fastBeatPulse = 0;
     if (this.timerId !== null) {
       window.clearTimeout(this.timerId);
       this.timerId = null;
@@ -306,13 +316,32 @@ export class HolidayAudioEngine {
   private scheduleStep(step: NoteStep, time: number, duration: number): void {
     if (!this.ctx || !this.masterGain) return;
 
-    // Trigger visual beat pulse aligned to scheduled audio
+    // Trigger visual beat & fast strobe pulses aligned precisely to scheduled audio
+    const gen = this.playGeneration;
     const delayMs = Math.max(0, (time - this.ctx.currentTime) * 1000);
+    const isStrongBeat = Boolean(step.chord || step.sleigh || step.beats <= 0.5);
+
     window.setTimeout(() => {
-      if (this.isPlaying) {
+      if (this.isPlaying && this.playGeneration === gen) {
         this.beatPulse = step.chord || step.sleigh ? 1.0 : 0.62;
+        this.fastBeatPulse = isStrongBeat ? 1.0 : 0.84;
+        this.beatCounter += 1;
       }
     }, delayMs);
+
+    // Sub-divide longer notes into crisp eighth-note strobe beats for energetic fast-beat sync
+    const secondsPerBeat = 60 / MELODIES[this.currentSong].bpm;
+    const subDivisions = Math.min(6, Math.floor(step.beats * 2));
+    for (let sub = 1; sub < subDivisions; sub++) {
+      const subDelayMs = delayMs + sub * (secondsPerBeat * 0.5) * 1000;
+      const isDownSub = sub % 2 === 0;
+      window.setTimeout(() => {
+        if (this.isPlaying && this.playGeneration === gen) {
+          this.fastBeatPulse = isDownSub ? 0.94 : 0.72;
+          this.beatCounter += 1;
+        }
+      }, subDelayMs);
+    }
 
     // 1. Celesta / Music Box Bell Melody
     if (step.melody !== null) {
@@ -499,6 +528,10 @@ export class HolidayAudioEngine {
 
   public getMetrics(delta: number): AudioMetrics {
     this.beatPulse = Math.max(0, this.beatPulse - delta * 2.8);
+    this.fastBeatPulse = Math.max(0, this.fastBeatPulse - delta * 7.8);
+    this.metrics.currentBpm = MELODIES[this.currentSong].bpm;
+    this.metrics.fastBeatPulse = this.fastBeatPulse;
+    this.metrics.beatCounter = this.beatCounter;
 
     if (this.analyser && this.isPlaying) {
       this.analyser.getByteFrequencyData(this.freqData);

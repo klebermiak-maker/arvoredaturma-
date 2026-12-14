@@ -490,8 +490,11 @@ export function buildChristmasTree(textures: ProceduralTexturePack): BuiltChrist
     new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
+        uLedPhase: { value: 0 },
+        uPattern: { value: 0 },
         uEnergy: { value: 0 },
         uBeat: { value: 0 },
+        uBreeze: { value: 1.0 },
         uBrightness: { value: 1.0 },
         uRainbowMix: { value: 1.0 },
         uColorA: { value: new THREE.Color('#ff3b6b') },
@@ -499,19 +502,30 @@ export function buildChristmasTree(textures: ProceduralTexturePack): BuiltChrist
         uColorC: { value: new THREE.Color('#33e0ff') },
       },
       vertexShader: `
+        uniform float uTime;
+        uniform float uBreeze;
         varying vec2 vUv;
         varying vec3 vNormalView;
         varying vec3 vViewPos;
         void main() {
           vUv = uv;
+          vec3 pos = position;
+          float heightFactor = clamp((pos.y - 0.55) / 3.1, 0.0, 1.0);
+          float gust = 0.68 + 0.32 * sin(uTime * 0.65);
+          float swayX = sin(uTime * 1.45 + pos.y * 1.7 + pos.z * 1.2) * 0.028 * (0.35 + heightFactor * 0.65) * gust * uBreeze;
+          float swayZ = cos(uTime * 1.2 + pos.y * 1.45 + pos.x * 1.3) * 0.022 * (0.35 + heightFactor * 0.65) * gust * uBreeze;
+          float swayY = sin(uTime * 2.1 + pos.x * 2.2) * 0.008 * heightFactor * uBreeze;
+          pos += vec3(swayX, swayY, swayZ);
+
           vNormalView = normalize(normalMatrix * normal);
-          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
           vViewPos = -mvPos.xyz;
           gl_Position = projectionMatrix * mvPos;
         }
       `,
       fragmentShader: `
-        uniform float uTime;
+        uniform float uLedPhase;
+        uniform float uPattern;
         uniform float uEnergy;
         uniform float uBeat;
         uniform float uBrightness;
@@ -531,8 +545,8 @@ export function buildChristmasTree(textures: ProceduralTexturePack): BuiltChrist
         }
 
         void main() {
-          // Continuous traveling RGB wave along the strip length (vUv.x)
-          float flow = fract(vUv.x * 2.0 - uTime * (0.28 + uEnergy * 0.22));
+          // Continuous traveling color transition controlled smoothly by uLedPhase
+          float flow = fract(vUv.x * 2.0 - uLedPhase * (0.28 + uEnergy * 0.18));
           vec3 rainbowCol = hsv2rgb(vec3(flow, 0.92, 1.0));
 
           // Smooth 3-stop cyclic palette interpolation for themed/custom strips
@@ -545,9 +559,47 @@ export function buildChristmasTree(textures: ProceduralTexturePack): BuiltChrist
 
           vec3 baseCol = mix(themedCol, rainbowCol, uRainbowMix);
 
-          // Micro addressable LED bead shimmer + music-reactive chase pulse
+          // Micro addressable LED bead structure
           float diodes = 0.84 + 0.16 * sin(vUv.x * 220.0);
-          float chase = 0.8 + 0.28 * sin(vUv.x * 24.0 - uTime * 5.2) + uBeat * 0.42 + uEnergy * 0.3;
+
+          // 5 distinct selectable LED blink & transition patterns (branchless weights)
+          float wWave = 1.0 - step(0.5, abs(uPattern - 0.0));
+          float wPulse = 1.0 - step(0.5, abs(uPattern - 1.0));
+          float wChase = 1.0 - step(0.5, abs(uPattern - 2.0));
+          float wTwinkle = 1.0 - step(0.5, abs(uPattern - 3.0));
+          float wStrobe = 1.0 - step(0.5, abs(uPattern - 4.0));
+
+          // 0: Wave — smooth traveling luminous wave
+          float patWave = 0.78 + 0.30 * sin(vUv.x * 24.0 - uLedPhase * 5.2);
+
+          // 1: Pulse — graceful breathing glow across the entire contour
+          float patPulse = 0.18 + 0.98 * pow(0.5 + 0.5 * sin(uLedPhase * 3.1), 1.45);
+
+          // 2: Chase — crisp running LED segments racing around the contour
+          float chaseFrac = fract(vUv.x * 14.0 - uLedPhase * 1.85);
+          float chaseBlock = smoothstep(0.06, 0.18, chaseFrac) * (1.0 - smoothstep(0.54, 0.68, chaseFrac));
+          float patChase = 0.10 + 1.24 * chaseBlock;
+
+          // 3: Twinkle — addressable micro-LEDs sparkling independently
+          float beadId = floor(vUv.x * 110.0);
+          float hash = fract(sin(beadId * 12.9898 + 78.233) * 43758.5453);
+          float spark = pow(0.5 + 0.5 * sin(uLedPhase * (4.0 + hash * 4.8) + hash * 6.28318), 3.2);
+          float patTwinkle = 0.18 + 1.22 * spark;
+
+          // 4: Strobe — crisp festive alternating flash
+          float altIdx = mod(floor(vUv.x * 36.0), 2.0);
+          float strobeCycle = fract(uLedPhase * 1.65 + altIdx * 0.5);
+          float strobeOn = smoothstep(0.0, 0.06, strobeCycle) * (1.0 - smoothstep(0.46, 0.52, strobeCycle));
+          float patStrobe = 0.08 + 1.28 * strobeOn;
+
+          float patternAmp =
+            patWave * wWave +
+            patPulse * wPulse +
+            patChase * wChase +
+            patTwinkle * wTwinkle +
+            patStrobe * wStrobe;
+
+          float chase = patternAmp + uBeat * 0.42 + uEnergy * 0.26;
 
           vec3 viewDir = normalize(vViewPos);
           float facing = abs(dot(normalize(vNormalView), viewDir));
@@ -556,7 +608,7 @@ export function buildChristmasTree(textures: ProceduralTexturePack): BuiltChrist
             isGlowHalo
               ? `
                 float aura = pow(facing, 1.75) * 0.52 * uBrightness * chase;
-                gl_FragColor = vec4(baseCol * (1.15 + uBeat * 0.35), clamp(aura, 0.0, 0.88));
+                gl_FragColor = vec4(baseCol * (1.15 + uBeat * 0.35), clamp(aura, 0.0, 0.9));
               `
               : `
                 // Crisp luminous diffuser strip with hot white-tinted inner core

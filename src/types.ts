@@ -4,7 +4,12 @@ export type OrnamentFinish = 'glossy' | 'matte' | 'metallic';
 
 export type TopperType = 'classic-star' | 'bethlehem' | 'royal-bow';
 
-export type LightPattern = 'music-sync' | 'golden-cascade' | 'rainbow-chase' | 'warm-twinkle';
+export type LightPattern =
+  | 'music-sync'
+  | 'beat-strobe'
+  | 'golden-cascade'
+  | 'rainbow-chase'
+  | 'warm-twinkle';
 
 export type SongId = 'jingle-bells' | 'silent-night' | 'we-wish' | 'o-tannenbaum';
 
@@ -16,10 +21,14 @@ export type GiftWrapStyle = 'plaid' | 'stars' | 'emerald' | 'cream' | 'ruby' | '
 
 export type LedStripTheme = 'rainbow' | 'christmas' | 'aurora' | 'gold-ice' | 'candy' | 'custom';
 
+export type LedStripPattern = 'wave' | 'pulse' | 'chase' | 'twinkle' | 'strobe';
+
 export interface LedStripConfig {
   theme: LedStripTheme;
   customColor: string;
   brightness: number;
+  speed: number;
+  pattern: LedStripPattern;
 }
 
 export type MagicParticlePalette =
@@ -74,6 +83,8 @@ export interface TreeCreation {
   lightPattern: LightPattern;
   ledStripTheme?: LedStripTheme;
   ledStripCustomColor?: string;
+  ledStripPattern?: LedStripPattern;
+  ledStripSpeed?: number;
   snowColor?: string;
   stardustColor?: string;
   ornaments: OrnamentData[];
@@ -91,6 +102,7 @@ export interface VisualEffectsState {
   garland: boolean;
   cascadeLights: boolean;
   ledStrips: boolean;
+  winterBreeze: boolean;
 }
 
 export interface AudioMetrics {
@@ -99,6 +111,9 @@ export interface AudioMetrics {
   treble: number;
   energy: number;
   beatPulse: number;
+  fastBeatPulse: number;
+  beatCounter: number;
+  currentBpm: number;
   bands: number[];
 }
 
@@ -128,6 +143,7 @@ export const TOPPER_OPTIONS: { id: TopperType; label: string }[] = [
 
 export const LIGHT_PATTERNS: { id: LightPattern; label: string }[] = [
   { id: 'music-sync', label: 'Ritmo Musical' },
+  { id: 'beat-strobe', label: 'Estrobo Batida' },
   { id: 'golden-cascade', label: 'Cascata Dourada' },
   { id: 'rainbow-chase', label: 'Arco-Íris Festivo' },
   { id: 'warm-twinkle', label: 'Brilho Sereno' },
@@ -193,6 +209,20 @@ export const LED_STRIP_THEMES: {
     colors: ['#ff5fa2', '#52f0c8', '#ffd966'],
     gradient: 'linear-gradient(90deg, #ff5fa2, #ffd966, #52f0c8)',
   },
+];
+
+export const LED_STRIP_PATTERNS: { id: LedStripPattern; label: string }[] = [
+  { id: 'wave', label: 'Onda' },
+  { id: 'pulse', label: 'Pulso' },
+  { id: 'chase', label: 'Corrida' },
+  { id: 'twinkle', label: 'Cintilar' },
+  { id: 'strobe', label: 'Pisca' },
+];
+
+export const LED_SPEED_PRESETS: { label: string; value: number }[] = [
+  { label: 'Lento', value: 0.45 },
+  { label: 'Médio', value: 1.0 },
+  { label: 'Rápido', value: 2.0 },
 ];
 
 export const MAGIC_PARTICLE_PRESETS: {

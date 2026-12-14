@@ -20,6 +20,7 @@ import {
   GiftWrapStyle,
   HolidayMessage,
   LedStripConfig,
+  LedStripPattern,
   LedStripTheme,
   LightPattern,
   MAGIC_PARTICLE_PRESETS,
@@ -172,11 +173,14 @@ export default function App() {
     garland: true,
     cascadeLights: true,
     ledStrips: true,
+    winterBreeze: true,
   });
   const [ledStripConfig, setLedStripConfig] = useState<LedStripConfig>({
     theme: 'rainbow',
     customColor: '#ff4d94',
     brightness: 1.0,
+    speed: 1.0,
+    pattern: 'wave',
   });
   const [particleColors, setParticleColors] = useState<MagicParticleColorConfig>({
     preset: 'winter-gold',
@@ -649,6 +653,8 @@ export default function App() {
             lightPattern,
             ledStripTheme: ledStripConfig.theme,
             ledStripCustomColor: ledStripConfig.customColor,
+            ledStripPattern: ledStripConfig.pattern,
+            ledStripSpeed: ledStripConfig.speed,
             snowColor: particleColors.snowColor,
             stardustColor: particleColors.stardustColor,
             ornaments,
@@ -674,6 +680,8 @@ export default function App() {
         lightPattern,
         ledStripTheme: ledStripConfig.theme,
         ledStripCustomColor: ledStripConfig.customColor,
+        ledStripPattern: ledStripConfig.pattern,
+        ledStripSpeed: ledStripConfig.speed,
         snowColor: particleColors.snowColor,
         stardustColor: particleColors.stardustColor,
         ornaments,
@@ -714,11 +722,13 @@ export default function App() {
     setOpenGiftId(null);
     setTopper(item.topper);
     setLightPattern(item.lightPattern);
-    if (item.ledStripTheme) {
+    if (item.ledStripTheme || item.ledStripPattern || typeof item.ledStripSpeed === 'number') {
       setLedStripConfig((prev) => ({
         ...prev,
-        theme: item.ledStripTheme as LedStripTheme,
+        theme: (item.ledStripTheme as LedStripTheme) || prev.theme,
         customColor: item.ledStripCustomColor || prev.customColor,
+        pattern: (item.ledStripPattern as LedStripPattern) || prev.pattern,
+        speed: typeof item.ledStripSpeed === 'number' ? item.ledStripSpeed : prev.speed,
       }));
     }
     if (item.snowColor || item.stardustColor) {
@@ -976,6 +986,12 @@ export default function App() {
           }
           onChangeLedStripBrightness={(brightness) =>
             setLedStripConfig((prev) => ({ ...prev, brightness }))
+          }
+          onChangeLedStripPattern={(pattern) =>
+            setLedStripConfig((prev) => ({ ...prev, pattern }))
+          }
+          onChangeLedStripSpeed={(speed) =>
+            setLedStripConfig((prev) => ({ ...prev, speed }))
           }
           onSelectParticlePreset={(presetId) => {
             const found = MAGIC_PARTICLE_PRESETS.find((p) => p.id === presetId);

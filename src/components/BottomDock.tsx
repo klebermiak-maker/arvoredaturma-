@@ -21,8 +21,11 @@ import {
   GiftBoxData,
   GiftWrapStyle,
   HolidayMessage,
+  LED_SPEED_PRESETS,
+  LED_STRIP_PATTERNS,
   LED_STRIP_THEMES,
   LedStripConfig,
+  LedStripPattern,
   LedStripTheme,
   LIGHT_PATTERNS,
   LightPattern,
@@ -80,6 +83,8 @@ interface BottomDockProps {
   onChangeLedStripTheme: (theme: LedStripTheme) => void;
   onChangeLedStripCustomColor: (hex: string) => void;
   onChangeLedStripBrightness: (v: number) => void;
+  onChangeLedStripPattern: (pattern: LedStripPattern) => void;
+  onChangeLedStripSpeed: (speed: number) => void;
   onSelectParticlePreset: (preset: Exclude<MagicParticlePalette, 'custom'>) => void;
   onChangeSnowColor: (hex: string) => void;
   onChangeStardustColor: (hex: string) => void;
@@ -577,6 +582,7 @@ export function BottomDock(props: BottomDockProps) {
                 <span className="text-xs text-[#8ea0b2] mr-1">Efeitos:</span>
                 {(
                   [
+                    ['winterBreeze', 'Brisa'],
                     ['ledStrips', 'Fita LED'],
                     ['cascadeLights', 'Cascata'],
                     ['snow', 'Neve'],
@@ -621,68 +627,134 @@ export function BottomDock(props: BottomDockProps) {
               </div>
             </div>
 
-            {/* Row 3: Customizable Contour LED Strip Palette & Brightness */}
+            {/* Row 3: Customizable Contour LED Strip Palette, Blink Pattern & Transition Speed */}
             {props.effects.ledStrips ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-white/8">
-                <div className="flex items-center gap-2 overflow-x-auto">
-                  <span className="text-xs text-[#8ea0b2] shrink-0">Fita LED:</span>
-                  <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg">
-                    {LED_STRIP_THEMES.map((theme) => {
-                      const active = props.ledStripConfig.theme === theme.id;
-                      return (
-                        <button
-                          key={theme.id}
-                          type="button"
-                          onClick={() => props.onChangeLedStripTheme(theme.id)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-white/16 text-[#f6f2ea] font-semibold'
-                              : 'text-[#a8bacb] hover:text-[#f6f2ea]'
-                          }`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="w-3.5 h-2 rounded-xs shrink-0"
-                            style={{ background: theme.gradient }}
-                          />
-                          <span>{theme.label}</span>
-                        </button>
-                      );
-                    })}
-                    <label
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                        props.ledStripConfig.theme === 'custom'
-                          ? 'bg-white/16 text-[#f6f2ea] font-semibold'
-                          : 'text-[#a8bacb] hover:text-[#f6f2ea]'
-                      }`}
-                      title="Escolher cor personalizada para a fita de LED"
-                    >
+              <div className="flex flex-col gap-2 pt-2.5 border-t border-white/8">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 overflow-x-auto">
+                    <span className="text-xs text-[#8ea0b2] shrink-0">Fita LED:</span>
+                    <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg">
+                      {LED_STRIP_THEMES.map((theme) => {
+                        const active = props.ledStripConfig.theme === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            onClick={() => props.onChangeLedStripTheme(theme.id)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-white/16 text-[#f6f2ea] font-semibold'
+                                : 'text-[#a8bacb] hover:text-[#f6f2ea]'
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="w-3.5 h-2 rounded-xs shrink-0"
+                              style={{ background: theme.gradient }}
+                            />
+                            <span>{theme.label}</span>
+                          </button>
+                        );
+                      })}
+                      <label
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          props.ledStripConfig.theme === 'custom'
+                            ? 'bg-white/16 text-[#f6f2ea] font-semibold'
+                            : 'text-[#a8bacb] hover:text-[#f6f2ea]'
+                        }`}
+                        title="Escolher cor personalizada para a fita de LED"
+                      >
+                        <input
+                          type="color"
+                          value={props.ledStripConfig.customColor}
+                          onChange={(e) => props.onChangeLedStripCustomColor(e.target.value)}
+                          onClick={() => props.onChangeLedStripTheme('custom')}
+                          aria-label="Cor personalizada da fita de LED"
+                          className="w-3.5 h-3.5 rounded-xs border-0 bg-transparent p-0 cursor-pointer"
+                        />
+                        <span>Cor livre</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs text-[#9cb0c2] shrink-0">
+                    <span>Brilho LED</span>
+                    <input
+                      type="range"
+                      min={0.4}
+                      max={1.45}
+                      step={0.05}
+                      value={props.ledStripConfig.brightness}
+                      onChange={(e) => props.onChangeLedStripBrightness(Number(e.target.value))}
+                      className="festive-slider w-20"
+                      aria-label="Brilho das fitas de LED"
+                    />
+                  </label>
+                </div>
+
+                {/* LED Blink Pattern & Transition Speed Controls */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 overflow-x-auto">
+                    <span className="text-xs text-[#8ea0b2] shrink-0">Padrão LED:</span>
+                    <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg">
+                      {LED_STRIP_PATTERNS.map((pat) => {
+                        const active = props.ledStripConfig.pattern === pat.id;
+                        return (
+                          <button
+                            key={pat.id}
+                            type="button"
+                            onClick={() => props.onChangeLedStripPattern(pat.id)}
+                            className={`px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#d8b36a] text-[#07111a] font-semibold'
+                                : 'text-[#a8bacb] hover:text-[#f6f2ea]'
+                            }`}
+                          >
+                            {pat.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-xs text-[#8ea0b2] shrink-0">Velocidade:</span>
+                    <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg">
+                      {LED_SPEED_PRESETS.map((preset) => {
+                        const active = Math.abs(props.ledStripConfig.speed - preset.value) < 0.12;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => props.onChangeLedStripSpeed(preset.value)}
+                            className={`px-2 py-0.5 text-[11px] font-medium rounded whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-white/16 text-[#f6f2ea] font-semibold'
+                                : 'text-[#96a8ba] hover:text-[#f6f2ea]'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <label className="flex items-center gap-2 text-xs text-[#9cb0c2] shrink-0">
                       <input
-                        type="color"
-                        value={props.ledStripConfig.customColor}
-                        onChange={(e) => props.onChangeLedStripCustomColor(e.target.value)}
-                        onClick={() => props.onChangeLedStripTheme('custom')}
-                        aria-label="Cor personalizada da fita de LED"
-                        className="w-3.5 h-3.5 rounded-xs border-0 bg-transparent p-0 cursor-pointer"
+                        type="range"
+                        min={0.25}
+                        max={3.0}
+                        step={0.05}
+                        value={props.ledStripConfig.speed}
+                        onChange={(e) => props.onChangeLedStripSpeed(Number(e.target.value))}
+                        className="festive-slider w-20"
+                        aria-label="Velocidade de transição das fitas de LED"
                       />
-                      <span>Cor livre</span>
+                      <span className="font-mono-tabular text-[11px] text-[#d8b36a] w-8 text-right">
+                        {props.ledStripConfig.speed.toFixed(1)}x
+                      </span>
                     </label>
                   </div>
                 </div>
-
-                <label className="flex items-center gap-2 text-xs text-[#9cb0c2] shrink-0">
-                  <span>Brilho LED</span>
-                  <input
-                    type="range"
-                    min={0.4}
-                    max={1.45}
-                    step={0.05}
-                    value={props.ledStripConfig.brightness}
-                    onChange={(e) => props.onChangeLedStripBrightness(Number(e.target.value))}
-                    className="festive-slider w-20"
-                    aria-label="Brilho das fitas de LED"
-                  />
-                </label>
               </div>
             ) : null}
 
