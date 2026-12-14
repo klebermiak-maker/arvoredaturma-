@@ -48,6 +48,10 @@ interface GalleryItem {
   treeTitle: string;
   topper: string;
   lightPattern: string;
+  ledStripTheme?: string;
+  ledStripCustomColor?: string;
+  snowColor?: string;
+  stardustColor?: string;
   ornaments: OrnamentPayload[];
   gifts?: GiftPayload[];
   holidayMessage: HolidayMessagePayload | null;
@@ -342,6 +346,10 @@ async function startServer() {
         treeTitle: treeTitle || `Árvore de ${studentName}`,
         topper: String(body.topper || 'classic-star').slice(0, 30),
         lightPattern: String(body.lightPattern || 'music-sync').slice(0, 30),
+        ledStripTheme: typeof body.ledStripTheme === 'string' ? body.ledStripTheme.slice(0, 20) : 'rainbow',
+        ledStripCustomColor: typeof body.ledStripCustomColor === 'string' ? body.ledStripCustomColor.slice(0, 20) : '#ff4d94',
+        snowColor: typeof body.snowColor === 'string' ? body.snowColor.slice(0, 20) : '#f4f9ff',
+        stardustColor: typeof body.stardustColor === 'string' ? body.stardustColor.slice(0, 20) : '#ffdf85',
         ornaments: safeOrnaments,
         gifts: safeGifts,
         holidayMessage: body.holidayMessage

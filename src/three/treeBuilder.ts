@@ -29,6 +29,8 @@ export interface BuiltChristmasTree {
   cascadeBulbsMesh: THREE.InstancedMesh;
   cascadeHaloPoints: THREE.Points;
   cascadeNodes: CascadeLightNode[];
+  ledStripsGroup: THREE.Group;
+  ledStripMaterials: THREE.ShaderMaterial[];
   foliageRaycastTargets: THREE.Object3D[];
   fairyBulbsMesh: THREE.InstancedMesh;
   fairyBulbs: FairyLightBulbInfo[];
@@ -480,6 +482,154 @@ export function buildChristmasTree(textures: ProceduralTexturePack): BuiltChrist
   cascadeGroup.add(cascadeHaloPoints);
   treeRoot.add(cascadeGroup);
 
+  // 5c. Customizable Multicolored Contour LED Light Strips (7 Scalloped Tier Contours + Twin Contour Ribbons)
+  const ledStripsGroup = new THREE.Group();
+  ledStripsGroup.name = 'ledStripsGroup';
+
+  const createLedShaderMaterial = (isGlowHalo: boolean) =>
+    new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uEnergy: { value: 0 },
+        uBeat: { value: 0 },
+        uBrightness: { value: 1.0 },
+        uRainbowMix: { value: 1.0 },
+        uColorA: { value: new THREE.Color('#ff3b6b') },
+        uColorB: { value: new THREE.Color('#ffd84d') },
+        uColorC: { value: new THREE.Color('#33e0ff') },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          vUv = uv;
+          vNormalView = normalize(normalMatrix * normal);
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewPos = -mvPos.xyz;
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uEnergy;
+        uniform float uBeat;
+        uniform float uBrightness;
+        uniform float uRainbowMix;
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+        uniform vec3 uColorC;
+
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+
+        vec3 hsv2rgb(vec3 c) {
+          vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+          vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+          return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+        }
+
+        void main() {
+          // Continuous traveling RGB wave along the strip length (vUv.x)
+          float flow = fract(vUv.x * 2.0 - uTime * (0.28 + uEnergy * 0.22));
+          vec3 rainbowCol = hsv2rgb(vec3(flow, 0.92, 1.0));
+
+          // Smooth 3-stop cyclic palette interpolation for themed/custom strips
+          float seg = flow * 3.0;
+          vec3 themedCol = seg < 1.0
+            ? mix(uColorA, uColorB, smoothstep(0.0, 1.0, seg))
+            : (seg < 2.0
+                ? mix(uColorB, uColorC, smoothstep(0.0, 1.0, seg - 1.0))
+                : mix(uColorC, uColorA, smoothstep(0.0, 1.0, seg - 2.0)));
+
+          vec3 baseCol = mix(themedCol, rainbowCol, uRainbowMix);
+
+          // Micro addressable LED bead shimmer + music-reactive chase pulse
+          float diodes = 0.84 + 0.16 * sin(vUv.x * 220.0);
+          float chase = 0.8 + 0.28 * sin(vUv.x * 24.0 - uTime * 5.2) + uBeat * 0.42 + uEnergy * 0.3;
+
+          vec3 viewDir = normalize(vViewPos);
+          float facing = abs(dot(normalize(vNormalView), viewDir));
+
+          ${
+            isGlowHalo
+              ? `
+                float aura = pow(facing, 1.75) * 0.52 * uBrightness * chase;
+                gl_FragColor = vec4(baseCol * (1.15 + uBeat * 0.35), clamp(aura, 0.0, 0.88));
+              `
+              : `
+                // Crisp luminous diffuser strip with hot white-tinted inner core
+                vec3 hotCore = mix(baseCol, vec3(1.0, 0.99, 0.97), 0.34 * pow(facing, 2.0));
+                vec3 finalCol = hotCore * diodes * chase * uBrightness * 1.25;
+                gl_FragColor = vec4(finalCol, 1.0);
+              `
+          }
+        }
+      `,
+      transparent: isGlowHalo,
+      depthWrite: !isGlowHalo,
+      blending: isGlowHalo ? THREE.AdditiveBlending : THREE.NormalBlending,
+      toneMapped: false,
+    });
+
+  const ledCoreMat = createLedShaderMaterial(false);
+  const ledHaloMat = createLedShaderMaterial(true);
+  const ledStripMaterials: THREE.ShaderMaterial[] = [ledCoreMat, ledHaloMat];
+
+  // A) 7 Scalloped Contour LED Ribbons hugging the silhouette edge of every pine tier
+  tierSpecs.forEach((tier, idx) => {
+    const pts: THREE.Vector3[] = [];
+    const ringSteps = 44;
+    const baseY = tier.y + 0.05;
+    for (let i = 0; i < ringSteps; i++) {
+      const angle = (i / ringSteps) * Math.PI * 2;
+      const scallop =
+        1 +
+        Math.sin(angle * (7 + (idx % 3)) + idx * 1.3) * 0.085 +
+        Math.cos(angle * 3 - idx) * 0.035;
+      const r = tier.radius * scallop + 0.048;
+      const waveY = baseY + Math.sin(angle * 6) * 0.038;
+      pts.push(new THREE.Vector3(Math.cos(angle) * r, waveY, Math.sin(angle) * r));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts, true);
+    const coreTube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 96, 0.014, 6, true),
+      ledCoreMat
+    );
+    const haloTube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 72, 0.042, 6, true),
+      ledHaloMat
+    );
+    ledStripsGroup.add(coreTube, haloTube);
+  });
+
+  // B) Twin Opposing Continuous Contour Ribbons sweeping from base rim to topper crown
+  for (let ribbonIdx = 0; ribbonIdx < 2; ribbonIdx++) {
+    const ribbonPts: THREE.Vector3[] = [];
+    const steps = 110;
+    const turns = 3.25;
+    const angleOffset = ribbonIdx * Math.PI;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const y = THREE.MathUtils.lerp(0.76, 3.62, t);
+      const angle = angleOffset + t * Math.PI * 2 * turns;
+      const r = getTreeSurfaceRadius(y) + 0.085;
+      ribbonPts.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
+    }
+    const ribbonCurve = new THREE.CatmullRomCurve3(ribbonPts, false);
+    const coreRibbon = new THREE.Mesh(
+      new THREE.TubeGeometry(ribbonCurve, 128, 0.013, 6, false),
+      ledCoreMat
+    );
+    const haloRibbon = new THREE.Mesh(
+      new THREE.TubeGeometry(ribbonCurve, 96, 0.04, 6, false),
+      ledHaloMat
+    );
+    ledStripsGroup.add(coreRibbon, haloRibbon);
+  }
+  treeRoot.add(ledStripsGroup);
+
   // 6. Dynamic Interactive Virtual Gift Boxes Container (synced via engine.syncGifts)
   const giftsGroup = new THREE.Group();
   giftsGroup.name = 'giftsGroup';
@@ -504,6 +654,8 @@ export function buildChristmasTree(textures: ProceduralTexturePack): BuiltChrist
     cascadeBulbsMesh,
     cascadeHaloPoints,
     cascadeNodes,
+    ledStripsGroup,
+    ledStripMaterials,
     foliageRaycastTargets,
     fairyBulbsMesh,
     fairyBulbs,

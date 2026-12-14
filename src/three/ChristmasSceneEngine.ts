@@ -6,7 +6,11 @@ import {
   ArMode,
   AudioMetrics,
   GiftBoxData,
+  LED_STRIP_THEMES,
+  LedStripConfig,
   LightPattern,
+  MagicParticleColorConfig,
+  MagicParticlePalette,
   OrnamentData,
   TopperType,
   VisualEffectsState,
@@ -82,6 +86,7 @@ export class ChristmasSceneEngine {
     aurora: true,
     garland: true,
     cascadeLights: true,
+    ledStrips: true,
   };
 
   // Particle systems
@@ -90,7 +95,13 @@ export class ChristmasSceneEngine {
   private snowVelocities: Float32Array;
 
   private stardustPoints: THREE.Points;
+  private stardustColors!: Float32Array;
   private stardustData: { angle: number; height: number; radius: number; speed: number }[] = [];
+
+  // Customizable magical colors for snow & stardust
+  private particlePreset: MagicParticlePalette = 'winter-gold';
+  private snowBaseColor = new THREE.Color('#f4f9ff');
+  private stardustBaseColor = new THREE.Color('#ffdf85');
 
   // Burst sparkles pool (on ornament placement or AR anchor)
   private burstPoints: THREE.Points;
@@ -326,6 +337,8 @@ export class ChristmasSceneEngine {
   private createStardustSystem(): THREE.Points {
     const count = 160;
     const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    this.stardustColors = colors;
     for (let i = 0; i < count; i++) {
       const height = 0.5 + Math.random() * 3.5;
       const radius = 0.45 + (1 - height / 4.2) * 1.35 + Math.random() * 0.45;
@@ -339,15 +352,20 @@ export class ChristmasSceneEngine {
       positions[i * 3] = Math.cos(angle) * radius;
       positions[i * 3 + 1] = height;
       positions[i * 3 + 2] = Math.sin(angle) * radius;
+      colors[i * 3] = this.stardustBaseColor.r;
+      colors[i * 3 + 1] = this.stardustBaseColor.g;
+      colors[i * 3 + 2] = this.stardustBaseColor.b;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     const mat = new THREE.PointsMaterial({
       map: this.textures.glowSprite,
-      color: 0xffdf85,
-      size: 0.13,
+      color: 0xffffff,
+      vertexColors: true,
+      size: 0.14,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.88,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
@@ -693,27 +711,42 @@ export class ChristmasSceneEngine {
       this.magicSnowLife[idx] = 4.2 + Math.random() * 2.4;
       this.magicSnowPhase[idx] = Math.random() * Math.PI * 2;
 
-      // Shimmering crystalline ice-white, frost-cyan & warm starlight gold tint
-      const style = k % 5;
-      if (style === 0) {
-        this.magicSnowColors[idx * 3] = 1.0;
-        this.magicSnowColors[idx * 3 + 1] = 0.92;
-        this.magicSnowColors[idx * 3 + 2] = 0.68;
-      } else if (style === 1 || style === 2) {
-        this.magicSnowColors[idx * 3] = 0.72;
-        this.magicSnowColors[idx * 3 + 1] = 0.91;
-        this.magicSnowColors[idx * 3 + 2] = 1.0;
-      } else {
-        this.magicSnowColors[idx * 3] = 0.96;
-        this.magicSnowColors[idx * 3 + 1] = 0.99;
-        this.magicSnowColors[idx * 3 + 2] = 1.0;
-      }
+      // Tint spawned magic snowflakes using the student's selected magical colors
+      this.applyMagicFlakeColor(idx, k, 1.0);
     }
 
     this.magicSnowPoints.visible = true;
     this.magicSnowPoints.geometry.attributes.position.needsUpdate = true;
     this.magicSnowPoints.geometry.attributes.color.needsUpdate = true;
     this.audio.playSnowChime();
+  }
+
+  private applyMagicFlakeColor(idx: number, seed: number, lum: number): void {
+    const idx3 = idx * 3;
+    if (this.particlePreset === 'enchanted-rainbow') {
+      _tmpColor.setHSL(((seed * 0.17) % 1 + 1) % 1, 0.85, 0.76);
+      this.magicSnowColors[idx3] = _tmpColor.r * lum;
+      this.magicSnowColors[idx3 + 1] = _tmpColor.g * lum;
+      this.magicSnowColors[idx3 + 2] = _tmpColor.b * lum;
+      return;
+    }
+    const style = seed % 5;
+    if (style === 0) {
+      // Shimmering stardust accent flake
+      this.magicSnowColors[idx3] = this.stardustBaseColor.r * lum;
+      this.magicSnowColors[idx3 + 1] = this.stardustBaseColor.g * lum;
+      this.magicSnowColors[idx3 + 2] = this.stardustBaseColor.b * lum;
+    } else if (style === 1 || style === 2) {
+      // Primary selected snow color
+      this.magicSnowColors[idx3] = this.snowBaseColor.r * lum;
+      this.magicSnowColors[idx3 + 1] = this.snowBaseColor.g * lum;
+      this.magicSnowColors[idx3 + 2] = this.snowBaseColor.b * lum;
+    } else {
+      // Bright crystalline highlight blending selected snow with crisp white
+      this.magicSnowColors[idx3] = THREE.MathUtils.lerp(this.snowBaseColor.r, 1.0, 0.45) * lum;
+      this.magicSnowColors[idx3 + 1] = THREE.MathUtils.lerp(this.snowBaseColor.g, 1.0, 0.45) * lum;
+      this.magicSnowColors[idx3 + 2] = THREE.MathUtils.lerp(this.snowBaseColor.b, 1.0, 0.45) * lum;
+    }
   }
 
   private updateMagicSnow(dt: number, elapsed: number): void {
@@ -747,20 +780,7 @@ export class ChristmasSceneEngine {
       const fade = Math.min(1, nextLife / 1.1, (y - 0.04) / 0.45);
       const glisten = 0.72 + 0.28 * Math.sin(elapsed * 9.5 + ph * 3.0);
       const lum = fade * glisten;
-      const style = i % 5;
-      if (style === 0) {
-        this.magicSnowColors[idx3] = 1.0 * lum;
-        this.magicSnowColors[idx3 + 1] = 0.92 * lum;
-        this.magicSnowColors[idx3 + 2] = 0.68 * lum;
-      } else if (style === 1 || style === 2) {
-        this.magicSnowColors[idx3] = 0.72 * lum;
-        this.magicSnowColors[idx3 + 1] = 0.91 * lum;
-        this.magicSnowColors[idx3 + 2] = 1.0 * lum;
-      } else {
-        this.magicSnowColors[idx3] = 0.96 * lum;
-        this.magicSnowColors[idx3 + 1] = 0.99 * lum;
-        this.magicSnowColors[idx3 + 2] = 1.0 * lum;
-      }
+      this.applyMagicFlakeColor(i, i, lum);
     }
 
     this.magicSnowPoints.geometry.attributes.position.needsUpdate = true;
@@ -905,6 +925,66 @@ export class ChristmasSceneEngine {
     this.winterEnv.auroraMesh.visible = effects.aurora && this.arMode === 'off';
     this.tree.garlandGroup.visible = effects.garland;
     this.tree.cascadeGroup.visible = effects.cascadeLights;
+    this.tree.ledStripsGroup.visible = effects.ledStrips;
+  }
+
+  public setLedStripConfig(config: LedStripConfig): void {
+    const isRainbow = config.theme === 'rainbow';
+    const brightness = THREE.MathUtils.clamp(config.brightness, 0.35, 1.5);
+
+    const colA = new THREE.Color();
+    const colB = new THREE.Color();
+    const colC = new THREE.Color();
+
+    if (config.theme === 'custom') {
+      colA.set(config.customColor || '#ff4d94');
+      const hsl = { h: 0, s: 0, l: 0 };
+      colA.getHSL(hsl);
+      colB.setHSL((hsl.h + 0.08) % 1, Math.min(1, hsl.s * 0.9), Math.min(0.88, hsl.l + 0.22));
+      colC.setHSL((hsl.h + 0.88) % 1, Math.min(1, hsl.s), Math.max(0.42, hsl.l));
+    } else {
+      const preset = LED_STRIP_THEMES.find((t) => t.id === config.theme) ?? LED_STRIP_THEMES[0];
+      colA.set(preset.colors[0]);
+      colB.set(preset.colors[1]);
+      colC.set(preset.colors[2]);
+    }
+
+    for (const mat of this.tree.ledStripMaterials) {
+      mat.uniforms.uRainbowMix.value = isRainbow ? 1.0 : 0.0;
+      mat.uniforms.uBrightness.value = brightness;
+      mat.uniforms.uColorA.value.copy(colA);
+      mat.uniforms.uColorB.value.copy(colB);
+      mat.uniforms.uColorC.value.copy(colC);
+    }
+  }
+
+  public setMagicParticleColors(config: MagicParticleColorConfig): void {
+    this.particlePreset = config.preset;
+    this.snowBaseColor.set(config.snowColor || '#f4f9ff');
+    this.stardustBaseColor.set(config.stardustColor || '#ffdf85');
+
+    // Tint ambient falling snow & burst sparkles immediately
+    (this.snowPoints.material as THREE.PointsMaterial).color.copy(this.snowBaseColor);
+    (this.burstPoints.material as THREE.PointsMaterial).color.copy(this.stardustBaseColor);
+
+    // Refresh spiraling stardust per-particle colors
+    const count = this.stardustData.length;
+    for (let i = 0; i < count; i++) {
+      if (this.particlePreset === 'enchanted-rainbow') {
+        _tmpColor.setHSL((i / count) % 1, 0.88, 0.72);
+      } else if (i % 4 === 0) {
+        _tmpColor.copy(this.snowBaseColor).lerp(this.stardustBaseColor, 0.35);
+      } else {
+        _tmpColor.copy(this.stardustBaseColor);
+      }
+      this.stardustColors[i * 3] = _tmpColor.r;
+      this.stardustColors[i * 3 + 1] = _tmpColor.g;
+      this.stardustColors[i * 3 + 2] = _tmpColor.b;
+    }
+    const colorAttr = this.stardustPoints.geometry.attributes.color as THREE.BufferAttribute;
+    if (colorAttr) {
+      colorAttr.needsUpdate = true;
+    }
   }
 
   public setDecorateInteractive(enabled: boolean): void {
@@ -1141,10 +1221,20 @@ export class ChristmasSceneEngine {
       this.callbacks.onAudioMetrics([...metrics.bands]);
     }
 
-    // 1. Update Fairy Lights & Cascading Twinkle Curtain Choreography
+    // 1. Update Fairy Lights, Cascading Twinkle Curtain & Contour LED Strips
     this.updateFairyLights(elapsed, metrics);
     if (this.tree.cascadeGroup.visible) {
       this.updateCascadeLights(elapsed, metrics);
+    }
+    if (this.tree.ledStripsGroup.visible) {
+      const isPlaying = this.audio.getIsPlaying();
+      const energy = isPlaying ? metrics.energy : 0.12;
+      const beat = isPlaying ? metrics.beatPulse : 0;
+      for (const mat of this.tree.ledStripMaterials) {
+        mat.uniforms.uTime.value = elapsed;
+        mat.uniforms.uEnergy.value = energy;
+        mat.uniforms.uBeat.value = beat;
+      }
     }
 
     // 2. Gentle topper breathing & rotation
@@ -1208,11 +1298,13 @@ export class ChristmasSceneEngine {
       posAttr.needsUpdate = true;
     }
 
-    // 6. Update Spiraling Golden Stardust (accelerated slightly by musical energy!)
+    // 6. Update Spiraling Stardust (accelerated slightly by musical energy!)
     if (this.stardustPoints.visible) {
       const posAttr = this.stardustPoints.geometry.attributes.position as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
       const boost = 1 + metrics.energy * 2.4 + metrics.beatPulse * 1.6;
+      const isRainbowDust = this.particlePreset === 'enchanted-rainbow';
+      const colorAttr = this.stardustPoints.geometry.attributes.color as THREE.BufferAttribute;
       for (let i = 0; i < this.stardustData.length; i++) {
         const s = this.stardustData[i];
         s.angle += s.speed * boost * dt;
@@ -1224,8 +1316,17 @@ export class ChristmasSceneEngine {
         arr[i * 3] = Math.cos(s.angle) * r;
         arr[i * 3 + 1] = s.height;
         arr[i * 3 + 2] = Math.sin(s.angle) * r;
+        if (isRainbowDust) {
+          _tmpColor.setHSL((s.height * 0.25 + elapsed * 0.15 + i * 0.02) % 1, 0.9, 0.72);
+          this.stardustColors[i * 3] = _tmpColor.r;
+          this.stardustColors[i * 3 + 1] = _tmpColor.g;
+          this.stardustColors[i * 3 + 2] = _tmpColor.b;
+        }
       }
       posAttr.needsUpdate = true;
+      if (isRainbowDust && colorAttr) {
+        colorAttr.needsUpdate = true;
+      }
     }
 
     // 7. Update Placement Sparkle Burst

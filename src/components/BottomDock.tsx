@@ -21,8 +21,14 @@ import {
   GiftBoxData,
   GiftWrapStyle,
   HolidayMessage,
+  LED_STRIP_THEMES,
+  LedStripConfig,
+  LedStripTheme,
   LIGHT_PATTERNS,
   LightPattern,
+  MAGIC_PARTICLE_PRESETS,
+  MagicParticleColorConfig,
+  MagicParticlePalette,
   ORNAMENT_COLORS,
   ORNAMENT_TYPES,
   OrnamentFinish,
@@ -63,12 +69,20 @@ interface BottomDockProps {
   volume: number;
   lightPattern: LightPattern;
   effects: VisualEffectsState;
+  ledStripConfig: LedStripConfig;
+  particleColors: MagicParticleColorConfig;
   audioBands: number[];
   onTogglePlay: () => void;
   onSelectSong: (song: SongId) => void;
   onChangeVolume: (v: number) => void;
   onSelectLightPattern: (p: LightPattern) => void;
   onToggleEffect: (key: keyof VisualEffectsState) => void;
+  onChangeLedStripTheme: (theme: LedStripTheme) => void;
+  onChangeLedStripCustomColor: (hex: string) => void;
+  onChangeLedStripBrightness: (v: number) => void;
+  onSelectParticlePreset: (preset: Exclude<MagicParticlePalette, 'custom'>) => void;
+  onChangeSnowColor: (hex: string) => void;
+  onChangeStardustColor: (hex: string) => void;
   onSpawnMagicSnow: () => void;
   onTriggerFireworks: () => void;
 
@@ -563,6 +577,7 @@ export function BottomDock(props: BottomDockProps) {
                 <span className="text-xs text-[#8ea0b2] mr-1">Efeitos:</span>
                 {(
                   [
+                    ['ledStrips', 'Fita LED'],
                     ['cascadeLights', 'Cascata'],
                     ['snow', 'Neve'],
                     ['stardust', 'Poeira Estelar'],
@@ -605,6 +620,133 @@ export function BottomDock(props: BottomDockProps) {
                 </button>
               </div>
             </div>
+
+            {/* Row 3: Customizable Contour LED Strip Palette & Brightness */}
+            {props.effects.ledStrips ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-white/8">
+                <div className="flex items-center gap-2 overflow-x-auto">
+                  <span className="text-xs text-[#8ea0b2] shrink-0">Fita LED:</span>
+                  <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg">
+                    {LED_STRIP_THEMES.map((theme) => {
+                      const active = props.ledStripConfig.theme === theme.id;
+                      return (
+                        <button
+                          key={theme.id}
+                          type="button"
+                          onClick={() => props.onChangeLedStripTheme(theme.id)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-white/16 text-[#f6f2ea] font-semibold'
+                              : 'text-[#a8bacb] hover:text-[#f6f2ea]'
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="w-3.5 h-2 rounded-xs shrink-0"
+                            style={{ background: theme.gradient }}
+                          />
+                          <span>{theme.label}</span>
+                        </button>
+                      );
+                    })}
+                    <label
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        props.ledStripConfig.theme === 'custom'
+                          ? 'bg-white/16 text-[#f6f2ea] font-semibold'
+                          : 'text-[#a8bacb] hover:text-[#f6f2ea]'
+                      }`}
+                      title="Escolher cor personalizada para a fita de LED"
+                    >
+                      <input
+                        type="color"
+                        value={props.ledStripConfig.customColor}
+                        onChange={(e) => props.onChangeLedStripCustomColor(e.target.value)}
+                        onClick={() => props.onChangeLedStripTheme('custom')}
+                        aria-label="Cor personalizada da fita de LED"
+                        className="w-3.5 h-3.5 rounded-xs border-0 bg-transparent p-0 cursor-pointer"
+                      />
+                      <span>Cor livre</span>
+                    </label>
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-[#9cb0c2] shrink-0">
+                  <span>Brilho LED</span>
+                  <input
+                    type="range"
+                    min={0.4}
+                    max={1.45}
+                    step={0.05}
+                    value={props.ledStripConfig.brightness}
+                    onChange={(e) => props.onChangeLedStripBrightness(Number(e.target.value))}
+                    className="festive-slider w-20"
+                    aria-label="Brilho das fitas de LED"
+                  />
+                </label>
+              </div>
+            ) : null}
+
+            {/* Row 4: Magical Color Selector for Snowflakes & Stardust */}
+            {props.effects.snow || props.effects.stardust ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-white/8">
+                <div className="flex items-center gap-2 overflow-x-auto">
+                  <span className="text-xs text-[#8ea0b2] shrink-0">Neve &amp; Poeira:</span>
+                  <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg">
+                    {MAGIC_PARTICLE_PRESETS.map((preset) => {
+                      const active = props.particleColors.preset === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => props.onSelectParticlePreset(preset.id)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-white/16 text-[#f6f2ea] font-semibold'
+                              : 'text-[#a8bacb] hover:text-[#f6f2ea]'
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="w-3 h-3 rounded-full shrink-0 border border-white/20"
+                            style={{ background: preset.gradient }}
+                          />
+                          <span>{preset.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <label
+                    className="inline-flex items-center gap-1.5 px-2 py-1 text-xs text-[#c2d0de] bg-white/5 hover:bg-white/10 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    title="Personalizar cor dos flocos de neve"
+                  >
+                    <input
+                      type="color"
+                      value={props.particleColors.snowColor}
+                      onChange={(e) => props.onChangeSnowColor(e.target.value)}
+                      aria-label="Cor dos flocos de neve"
+                      className="w-3.5 h-3.5 rounded-xs border-0 bg-transparent p-0 cursor-pointer"
+                    />
+                    <span>Neve</span>
+                  </label>
+                  <label
+                    className="inline-flex items-center gap-1.5 px-2 py-1 text-xs text-[#c2d0de] bg-white/5 hover:bg-white/10 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    title="Personalizar cor da poeira estelar"
+                  >
+                    <input
+                      type="color"
+                      value={props.particleColors.stardustColor}
+                      onChange={(e) => props.onChangeStardustColor(e.target.value)}
+                      aria-label="Cor da poeira estelar"
+                      className="w-3.5 h-3.5 rounded-xs border-0 bg-transparent p-0 cursor-pointer"
+                    />
+                    <span>Poeira</span>
+                  </label>
+                </div>
+              </div>
+            ) : null}
           </div>
         )}
 

@@ -19,7 +19,11 @@ import {
   GiftBoxData,
   GiftWrapStyle,
   HolidayMessage,
+  LedStripConfig,
+  LedStripTheme,
   LightPattern,
+  MAGIC_PARTICLE_PRESETS,
+  MagicParticleColorConfig,
   ORNAMENT_COLORS,
   ORNAMENT_TYPES,
   OrnamentData,
@@ -167,6 +171,17 @@ export default function App() {
     aurora: true,
     garland: true,
     cascadeLights: true,
+    ledStrips: true,
+  });
+  const [ledStripConfig, setLedStripConfig] = useState<LedStripConfig>({
+    theme: 'rainbow',
+    customColor: '#ff4d94',
+    brightness: 1.0,
+  });
+  const [particleColors, setParticleColors] = useState<MagicParticleColorConfig>({
+    preset: 'winter-gold',
+    snowColor: '#f4f9ff',
+    stardustColor: '#ffdf85',
   });
   const [audioBands, setAudioBands] = useState<number[]>([0, 0, 0, 0, 0, 0, 0, 0]);
 
@@ -337,6 +352,14 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setEffects(effects);
   }, [effects]);
+
+  useEffect(() => {
+    engineRef.current?.setLedStripConfig(ledStripConfig);
+  }, [ledStripConfig]);
+
+  useEffect(() => {
+    engineRef.current?.setMagicParticleColors(particleColors);
+  }, [particleColors]);
 
   useEffect(() => {
     engineRef.current?.setDecorateInteractive(activeTab !== 'gallery' && arMode !== 'webxr');
@@ -624,6 +647,10 @@ export default function App() {
             treeTitle: treeTitle.trim() || `Árvore de ${cleanStudent}`,
             topper,
             lightPattern,
+            ledStripTheme: ledStripConfig.theme,
+            ledStripCustomColor: ledStripConfig.customColor,
+            snowColor: particleColors.snowColor,
+            stardustColor: particleColors.stardustColor,
             ornaments,
             gifts,
             holidayMessage: generatedMessage,
@@ -645,6 +672,10 @@ export default function App() {
         treeTitle: treeTitle.trim() || `Árvore de ${cleanStudent}`,
         topper,
         lightPattern,
+        ledStripTheme: ledStripConfig.theme,
+        ledStripCustomColor: ledStripConfig.customColor,
+        snowColor: particleColors.snowColor,
+        stardustColor: particleColors.stardustColor,
         ornaments,
         gifts,
         holidayMessage: generatedMessage,
@@ -683,6 +714,20 @@ export default function App() {
     setOpenGiftId(null);
     setTopper(item.topper);
     setLightPattern(item.lightPattern);
+    if (item.ledStripTheme) {
+      setLedStripConfig((prev) => ({
+        ...prev,
+        theme: item.ledStripTheme as LedStripTheme,
+        customColor: item.ledStripCustomColor || prev.customColor,
+      }));
+    }
+    if (item.snowColor || item.stardustColor) {
+      setParticleColors((prev) => ({
+        preset: 'custom',
+        snowColor: item.snowColor || prev.snowColor,
+        stardustColor: item.stardustColor || prev.stardustColor,
+      }));
+    }
     setGeneratedMessage(item.holidayMessage);
     setStudentName(item.studentName);
     setClassName(item.className);
@@ -915,12 +960,39 @@ export default function App() {
           volume={volume}
           lightPattern={lightPattern}
           effects={effects}
+          ledStripConfig={ledStripConfig}
+          particleColors={particleColors}
           audioBands={audioBands}
           onTogglePlay={handleTogglePlay}
           onSelectSong={handleSelectSong}
           onChangeVolume={handleChangeVolume}
           onSelectLightPattern={setLightPattern}
           onToggleEffect={handleToggleEffect}
+          onChangeLedStripTheme={(theme) =>
+            setLedStripConfig((prev) => ({ ...prev, theme }))
+          }
+          onChangeLedStripCustomColor={(customColor) =>
+            setLedStripConfig((prev) => ({ ...prev, theme: 'custom', customColor }))
+          }
+          onChangeLedStripBrightness={(brightness) =>
+            setLedStripConfig((prev) => ({ ...prev, brightness }))
+          }
+          onSelectParticlePreset={(presetId) => {
+            const found = MAGIC_PARTICLE_PRESETS.find((p) => p.id === presetId);
+            if (!found) return;
+            setParticleColors({
+              preset: found.id,
+              snowColor: found.snowColor,
+              stardustColor: found.stardustColor,
+            });
+            engineRef.current?.spawnMagicSnowfall(0, 4.35, 0, 40);
+          }}
+          onChangeSnowColor={(snowColor) =>
+            setParticleColors((prev) => ({ ...prev, preset: 'custom', snowColor }))
+          }
+          onChangeStardustColor={(stardustColor) =>
+            setParticleColors((prev) => ({ ...prev, preset: 'custom', stardustColor }))
+          }
           onSpawnMagicSnow={() => {
             engineRef.current?.spawnMagicSnowfall(0, 4.45, 0, 64);
           }}

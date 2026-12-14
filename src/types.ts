@@ -14,6 +14,28 @@ export type ArMode = 'off' | 'webxr' | 'camera-ar' | 'desk-preview';
 
 export type GiftWrapStyle = 'plaid' | 'stars' | 'emerald' | 'cream' | 'ruby' | 'gold';
 
+export type LedStripTheme = 'rainbow' | 'christmas' | 'aurora' | 'gold-ice' | 'candy' | 'custom';
+
+export interface LedStripConfig {
+  theme: LedStripTheme;
+  customColor: string;
+  brightness: number;
+}
+
+export type MagicParticlePalette =
+  | 'winter-gold'
+  | 'aurora-frost'
+  | 'ruby-starlight'
+  | 'sapphire-ice'
+  | 'enchanted-rainbow'
+  | 'custom';
+
+export interface MagicParticleColorConfig {
+  preset: MagicParticlePalette;
+  snowColor: string;
+  stardustColor: string;
+}
+
 export interface GiftBoxData {
   id: string;
   fromName: string;
@@ -50,6 +72,10 @@ export interface TreeCreation {
   treeTitle: string;
   topper: TopperType;
   lightPattern: LightPattern;
+  ledStripTheme?: LedStripTheme;
+  ledStripCustomColor?: string;
+  snowColor?: string;
+  stardustColor?: string;
   ornaments: OrnamentData[];
   gifts?: GiftBoxData[];
   holidayMessage: HolidayMessage | null;
@@ -64,6 +90,7 @@ export interface VisualEffectsState {
   aurora: boolean;
   garland: boolean;
   cascadeLights: boolean;
+  ledStrips: boolean;
 }
 
 export interface AudioMetrics {
@@ -128,4 +155,86 @@ export const GIFT_RIBBON_COLORS: { id: string; label: string; hex: string }[] = 
   { id: 'ivory', label: 'Marfim', hex: '#f4efe6' },
   { id: 'emerald', label: 'Verde', hex: '#1e8a5c' },
   { id: 'sapphire', label: 'Azul', hex: '#3b7dd8' },
+];
+
+export const LED_STRIP_THEMES: {
+  id: Exclude<LedStripTheme, 'custom'>;
+  label: string;
+  colors: [string, string, string];
+  gradient: string;
+}[] = [
+  {
+    id: 'rainbow',
+    label: 'Arco-Íris',
+    colors: ['#ff3b6b', '#ffd84d', '#33e0ff'],
+    gradient: 'linear-gradient(90deg, #ff3b6b, #ffd84d, #2ee59d, #33c4ff, #b46cff)',
+  },
+  {
+    id: 'christmas',
+    label: 'Natal',
+    colors: ['#ff334b', '#22d67a', '#ffcf54'],
+    gradient: 'linear-gradient(90deg, #ff334b, #ffcf54, #22d67a)',
+  },
+  {
+    id: 'aurora',
+    label: 'Aurora',
+    colors: ['#2be8b8', '#4cb8ff', '#a86bff'],
+    gradient: 'linear-gradient(90deg, #2be8b8, #4cb8ff, #a86bff)',
+  },
+  {
+    id: 'gold-ice',
+    label: 'Ouro & Gelo',
+    colors: ['#ffd970', '#eef8ff', '#5ec8ff'],
+    gradient: 'linear-gradient(90deg, #ffd970, #eef8ff, #5ec8ff)',
+  },
+  {
+    id: 'candy',
+    label: 'Doce',
+    colors: ['#ff5fa2', '#52f0c8', '#ffd966'],
+    gradient: 'linear-gradient(90deg, #ff5fa2, #ffd966, #52f0c8)',
+  },
+];
+
+export const MAGIC_PARTICLE_PRESETS: {
+  id: Exclude<MagicParticlePalette, 'custom'>;
+  label: string;
+  snowColor: string;
+  stardustColor: string;
+  gradient: string;
+}[] = [
+  {
+    id: 'winter-gold',
+    label: 'Neve & Ouro',
+    snowColor: '#f4f9ff',
+    stardustColor: '#ffdf85',
+    gradient: 'linear-gradient(135deg, #f4f9ff 48%, #ffdf85 52%)',
+  },
+  {
+    id: 'aurora-frost',
+    label: 'Aurora',
+    snowColor: '#8ef6e4',
+    stardustColor: '#b084ff',
+    gradient: 'linear-gradient(135deg, #8ef6e4 48%, #b084ff 52%)',
+  },
+  {
+    id: 'ruby-starlight',
+    label: 'Rubi Estelar',
+    snowColor: '#ffd4e2',
+    stardustColor: '#ff6b8b',
+    gradient: 'linear-gradient(135deg, #ffd4e2 48%, #ff6b8b 52%)',
+  },
+  {
+    id: 'sapphire-ice',
+    label: 'Cristal Azul',
+    snowColor: '#7fd4ff',
+    stardustColor: '#d9f4ff',
+    gradient: 'linear-gradient(135deg, #7fd4ff 48%, #d9f4ff 52%)',
+  },
+  {
+    id: 'enchanted-rainbow',
+    label: 'Prisma',
+    snowColor: '#ffe794',
+    stardustColor: '#66f7e5',
+    gradient: 'linear-gradient(90deg, #ff6b9d, #ffd866, #66f7e5, #80bfff, #c084ff)',
+  },
 ];
