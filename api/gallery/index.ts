@@ -1,16 +1,6 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import type { IncomingMessage, ServerResponse } from 'http';
-
-interface VercelRequest extends IncomingMessage {
-  body?: Record<string, unknown>;
-}
-
-interface VercelResponse extends ServerResponse {
-  status: (code: number) => VercelResponse;
-  json: (body: unknown) => void;
-}
 
 const TMP_GALLERY_FILE = path.join(os.tmpdir(), 'arvore-da-turma-gallery.json');
 
@@ -114,21 +104,19 @@ function writeItems(items: unknown[]) {
   }
 }
 
-export default function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method === 'GET') {
-    res.status(200).json({ items: loadItems() });
-    return;
-  }
+export async function GET(): Promise<Response> {
+  return Response.json({ items: loadItems() }, { status: 200 });
+}
 
-  if (req.method === 'POST') {
-    const body = req.body ?? {};
+export async function POST(request: Request): Promise<Response> {
+  try {
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const studentName = String(body.studentName || '').trim().slice(0, 60);
     const className = String(body.className || '').trim().slice(0, 40);
     const treeTitle = String(body.treeTitle || '').trim().slice(0, 70);
 
     if (!studentName || !className) {
-      res.status(400).json({ error: 'Informe o nome do aluno e a turma.' });
-      return;
+      return Response.json({ error: 'Informe o nome do aluno e a turma.' }, { status: 400 });
     }
 
     const safeThumbnail =
@@ -153,9 +141,12 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
 
     const items = [newItem, ...loadItems()].slice(0, 60);
     writeItems(items);
-    res.status(201).json({ item: newItem });
-    return;
+    return Response.json({ item: newItem }, { status: 201 });
+  } catch {
+    return Response.json({ error: 'Não foi possível salvar na galeria.' }, { status: 500 });
   }
+}
 
-  res.status(405).json({ error: 'Method not allowed' });
+export async function OPTIONS(): Promise<Response> {
+  return new Response(null, { status: 204 });
 }

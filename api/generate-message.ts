@@ -1,23 +1,18 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import type { IncomingMessage, ServerResponse } from 'http';
 
-interface VercelRequest extends IncomingMessage {
-  body?: Record<string, unknown>;
+function extractJsonObject(raw: string): Record<string, unknown> {
+  const cleaned = raw
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned) as Record<string, unknown>;
 }
 
-interface VercelResponse extends ServerResponse {
-  status: (code: number) => VercelResponse;
-  json: (body: unknown) => void;
-}
-
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method not allowed' });
-    return;
-  }
-
+export async function POST(request: Request): Promise<Response> {
   try {
-    const body = req.body ?? {};
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const cleanStudent = String(body.studentName || 'Estudante').trim().slice(0, 60) || 'Estudante';
     const cleanClass = String(body.className || 'Turma').trim().slice(0, 40) || 'Turma';
     const cleanRecipient = String(body.recipient || 'Toda a Turma').trim().slice(0, 60) || 'Toda a Turma';
@@ -28,11 +23,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-      res.status(503).json({
-        error:
-          'Configure a variável de ambiente GEMINI_API_KEY nas configurações do projeto na Vercel.',
-      });
-      return;
+      return Response.json(
+        {
+          error:
+            'Configure a variável de ambiente GEMINI_API_KEY nas configurações do projeto na Vercel e faça um novo deploy.',
+        },
+        { status: 503 }
+      );
     }
 
     const ai = new GoogleGenAI({
@@ -86,18 +83,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
     });
 
-    const rawText = (response.text ?? '').trim();
-    const parsed = JSON.parse(rawText);
+    const parsed = extractJsonObject(response.text ?? '{}');
 
-    res.status(200).json({
-      title: String(parsed.title || 'Boas Festas da Turma').slice(0, 90),
-      message: String(parsed.message || '').slice(0, 500),
-      wish: String(parsed.wish || 'Um Feliz Natal e um próspero Ano Novo!').slice(0, 200),
-      recipient: cleanRecipient,
-      tone: cleanTone,
-    });
+    return Response.json(
+      {
+        title: String(parsed.title || 'Boas Festas da Turma').slice(0, 90),
+        message: String(parsed.message || '').slice(0, 500),
+        wish: String(parsed.wish || 'Um Feliz Natal e um próspero Ano Novo!').slice(0, 200),
+        recipient: cleanRecipient,
+        tone: cleanTone,
+      },
+      { status: 200 }
+    );
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Erro ao gerar mensagem com IA.';
-    res.status(500).json({ error: msg });
+    return Response.json({ error: msg }, { status: 500 });
   }
+}
+
+export async function OPTIONS(): Promise<Response> {
+  return new Response(null, { status: 204 });
 }

@@ -1,30 +1,18 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import type { IncomingMessage, ServerResponse } from 'http';
-
-interface VercelRequest extends IncomingMessage {
-  query?: { id?: string | string[] };
-}
-
-interface VercelResponse extends ServerResponse {
-  status: (code: number) => VercelResponse;
-  json: (body: unknown) => void;
-}
 
 const TMP_GALLERY_FILE = path.join(os.tmpdir(), 'arvore-da-turma-gallery.json');
 
-export default function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method not allowed' });
-    return;
-  }
+export async function POST(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  // Pathname format: /api/gallery/<id>/like
+  const segments = url.pathname.split('/').filter(Boolean);
+  const idFromPath = segments.length >= 3 ? decodeURIComponent(segments[2]) : '';
+  const id = idFromPath || url.searchParams.get('id') || '';
 
-  const rawId = req.query?.id;
-  const id = Array.isArray(rawId) ? rawId[0] : rawId;
   if (!id) {
-    res.status(400).json({ error: 'ID inválido.' });
-    return;
+    return Response.json({ error: 'ID inválido.' }, { status: 400 });
   }
 
   try {
@@ -35,8 +23,7 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
         if (found) {
           found.likes = (Number(found.likes) || 0) + 1;
           fs.writeFileSync(TMP_GALLERY_FILE, JSON.stringify(items), 'utf-8');
-          res.status(200).json({ item: found });
-          return;
+          return Response.json({ item: found }, { status: 200 });
         }
       }
     }
@@ -44,5 +31,9 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
     // ignore storage errors on cold start
   }
 
-  res.status(200).json({ ok: true, id });
+  return Response.json({ ok: true, id }, { status: 200 });
+}
+
+export async function OPTIONS(): Promise<Response> {
+  return new Response(null, { status: 204 });
 }

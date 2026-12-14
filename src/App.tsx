@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HolidayAudioEngine } from './audio/holidaySynth';
 import { ActiveArHud, ArLauncherModal } from './components/ArOverlay';
 import { BottomDock } from './components/BottomDock';
+import { FestiveCountdown } from './components/FestiveCountdown';
 import {
   AiGreetingCardModal,
   GalleryModal,
@@ -475,7 +476,13 @@ export default function App() {
           ornamentCount: ornaments.length,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { title?: string; message?: string; error?: string } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(`Erro no servidor (${res.status}). Verifique a rota /api/generate-message e a chave GEMINI_API_KEY na Vercel.`);
+      }
       if (!res.ok) {
         throw new Error(data.error || 'Erro ao sugerir cartão.');
       }
@@ -565,9 +572,17 @@ export default function App() {
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Não foi possível gerar a mensagem.');
+      const rawText = await res.text();
+      let data: (HolidayMessage & { error?: string }) | null = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        throw new Error(
+          `Erro no servidor (${res.status}). Verifique a variável GEMINI_API_KEY na Vercel.`
+        );
+      }
+      if (!res.ok || !data) {
+        throw new Error(data?.error || 'Não foi possível gerar a mensagem.');
       }
 
       setGeneratedMessage(data);
@@ -860,6 +875,16 @@ export default function App() {
         />
       )}
 
+      {/* Festive Christmas & New Year Countdown Clock */}
+      {arMode === 'off' && activeTab !== 'gallery' && (
+        <FestiveCountdown
+          onHolidayCelebrationClick={() => {
+            engineRef.current?.spawnMagicSnowfall(0, 4.45, 0, 56);
+            engineRef.current?.triggerSparkleBurst(0, 3.6, 0);
+          }}
+        />
+      )}
+
       {/* Unified Collapsible Bottom Control Dock (Hidden during active AR mode or Gallery) */}
       {arMode === 'off' && (
         <BottomDock
@@ -1026,7 +1051,7 @@ export default function App() {
       {celebrationTitle && arMode === 'off' ? (
         <div
           role="status"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 bg-[#0e202e] border border-[#d8b36a]/65 rounded-xl shadow-2xl"
+          className="fixed top-32 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 bg-[#0e202e] border border-[#d8b36a]/65 rounded-xl shadow-2xl"
         >
           <span className="text-xs md:text-sm text-[#f6f2ea]">
             <strong className="text-[#e2b959] font-semibold">{celebrationTitle}</strong> salva na Galeria da Turma!
@@ -1048,7 +1073,7 @@ export default function App() {
       {toast && !celebrationTitle ? (
         <div
           role="status"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 text-xs font-medium text-[#f6f2ea] bg-[#0e202e] border border-[#d8b36a]/45 rounded-lg shadow-xl"
+          className="fixed top-32 left-1/2 -translate-x-1/2 z-50 px-4 py-2 text-xs font-medium text-[#f6f2ea] bg-[#0e202e] border border-[#d8b36a]/45 rounded-lg shadow-xl"
         >
           {toast}
         </div>
