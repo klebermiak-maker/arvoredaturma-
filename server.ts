@@ -298,14 +298,9 @@ async function startServer() {
   app.post('/api/gallery', (req, res) => {
     try {
       const body = req.body ?? {};
-      const studentName = String(body.studentName || '').trim().slice(0, 60);
-      const className = String(body.className || '').trim().slice(0, 40);
+      const studentName = String(body.studentName || '').trim().slice(0, 60) || 'Estudante';
+      const className = String(body.className || '').trim().slice(0, 40) || 'Turma';
       const treeTitle = String(body.treeTitle || '').trim().slice(0, 70);
-
-      if (!studentName || !className) {
-        res.status(400).json({ error: 'Informe o nome do aluno e a turma.' });
-        return;
-      }
 
       const safeOrnaments: OrnamentPayload[] = Array.isArray(body.ornaments)
         ? body.ornaments.slice(0, 80).map((o: OrnamentPayload, idx: number) => ({

@@ -625,12 +625,8 @@ export default function App() {
 
   // --- Class Gallery Handlers ---
   const handleConfirmSaveGallery = async () => {
-    const cleanStudent = studentName.trim();
-    const cleanClass = className.trim();
-    if (!cleanStudent || !cleanClass) {
-      setSaveError('Preencha seu nome e sua turma antes de publicar.');
-      return;
-    }
+    const cleanStudent = studentName.trim() || 'Estudante';
+    const cleanClass = className.trim() || 'Turma';
 
     setSavingGallery(true);
     setSaveError(null);

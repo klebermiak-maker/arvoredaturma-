@@ -111,13 +111,9 @@ export async function GET(): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   try {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const studentName = String(body.studentName || '').trim().slice(0, 60);
-    const className = String(body.className || '').trim().slice(0, 40);
+    const studentName = String(body.studentName || '').trim().slice(0, 60) || 'Estudante';
+    const className = String(body.className || '').trim().slice(0, 40) || 'Turma';
     const treeTitle = String(body.treeTitle || '').trim().slice(0, 70);
-
-    if (!studentName || !className) {
-      return Response.json({ error: 'Informe o nome do aluno e a turma.' }, { status: 400 });
-    }
 
     const safeThumbnail =
       typeof body.thumbnail === 'string' && body.thumbnail.startsWith('data:image/')
