@@ -787,10 +787,75 @@ export function buildInteractiveGiftMesh(
     metalness,
   });
 
-  const ribMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(gift.ribbonColor),
-    metalness: 0.45,
-    roughness: 0.28,
+  const ribbonStyle = gift.ribbonStyle ?? 'satin';
+  const bowStyle = gift.bowStyle ?? 'classic';
+  const ribbonCol = new THREE.Color(gift.ribbonColor);
+
+  let ribbonMap: THREE.Texture | null = null;
+  let ribMetalness = 0.52;
+  let ribRoughness = 0.24;
+  let ribClearcoat = 0.55;
+  let ribEmissiveIntensity = 0.08;
+
+  switch (ribbonStyle) {
+    case 'glitter':
+      ribbonMap = textures.ribbonGlitterMap;
+      ribMetalness = 0.88;
+      ribRoughness = 0.14;
+      ribClearcoat = 1.0;
+      ribEmissiveIntensity = 0.28;
+      break;
+    case 'striped':
+      ribbonMap = textures.ribbonStripeMap;
+      ribMetalness = 0.42;
+      ribRoughness = 0.26;
+      ribClearcoat = 0.65;
+      ribEmissiveIntensity = 0.1;
+      break;
+    case 'gold-trim':
+      ribbonMap = textures.ribbonGoldTrimMap;
+      ribMetalness = 0.72;
+      ribRoughness = 0.2;
+      ribClearcoat = 0.8;
+      ribEmissiveIntensity = 0.14;
+      break;
+    case 'polka':
+      ribbonMap = textures.ribbonPolkaMap;
+      ribMetalness = 0.58;
+      ribRoughness = 0.22;
+      ribClearcoat = 0.75;
+      ribEmissiveIntensity = 0.15;
+      break;
+    default:
+      ribMetalness = 0.48;
+      ribRoughness = 0.22;
+      ribClearcoat = 0.68;
+      ribEmissiveIntensity = 0.09;
+      break;
+  }
+
+  const ribMat = new THREE.MeshPhysicalMaterial({
+    color: ribbonCol,
+    map: ribbonMap,
+    metalness: ribMetalness,
+    roughness: ribRoughness,
+    clearcoat: ribClearcoat,
+    clearcoatRoughness: 0.14,
+    sheen: 0.75,
+    sheenRoughness: 0.35,
+    sheenColor: new THREE.Color(0xfff6dc),
+    emissive: ribbonCol,
+    emissiveIntensity: ribEmissiveIntensity,
+  });
+
+  // Sparkling metallic-crystal accent material for shimmering bow centers & gems
+  const jewelMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfff4cf,
+    metalness: 0.94,
+    roughness: 0.08,
+    clearcoat: 1.0,
+    emissive: ribbonCol.clone().lerp(new THREE.Color(0xffe69c), 0.55),
+    emissiveIntensity: 0.52,
   });
 
   // Main Box Base
@@ -801,10 +866,11 @@ export function buildInteractiveGiftMesh(
   body.receiveShadow = true;
   root.add(body);
 
-  // Vertical ribbons around box body
-  const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.014, bodyH + 0.004, 0.052), ribMat);
+  // Vertical ribbons around box body (wider decorative bands + metallic side trim when gold-trim)
+  const bandW = ribbonStyle === 'gold-trim' ? 0.064 : 0.056;
+  const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.014, bodyH + 0.004, bandW), ribMat);
   r1.position.y = bodyH / 2;
-  const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.052, bodyH + 0.004, d + 0.014), ribMat);
+  const r2 = new THREE.Mesh(new THREE.BoxGeometry(bandW, bodyH + 0.004, d + 0.014), ribMat);
   r2.position.y = bodyH / 2;
   root.add(r1, r2);
 
@@ -833,22 +899,121 @@ export function buildInteractiveGiftMesh(
   lid.castShadow = true;
   lidPivot.add(lid);
 
-  const lidRib1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, lidH + 0.008, 0.056), ribMat);
+  const lidRib1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, lidH + 0.008, bandW + 0.004), ribMat);
   lidRib1.position.set(0, lidH / 2, lidOffsetZ);
-  const lidRib2 = new THREE.Mesh(new THREE.BoxGeometry(0.056, lidH + 0.008, d + 0.04), ribMat);
+  const lidRib2 = new THREE.Mesh(new THREE.BoxGeometry(bandW + 0.004, lidH + 0.008, d + 0.04), ribMat);
   lidRib2.position.set(0, lidH / 2, lidOffsetZ);
   lidPivot.add(lidRib1, lidRib2);
 
-  // Satin double-loop bow on lid
-  const bowL = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.015, 8, 16), ribMat);
-  bowL.position.set(-0.045, lidH + 0.035, lidOffsetZ);
-  bowL.rotation.z = 0.4;
-  const bowR = bowL.clone();
-  bowR.position.x = 0.045;
-  bowR.rotation.z = -0.4;
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), ribMat);
-  knot.position.set(0, lidH + 0.025, lidOffsetZ);
-  lidPivot.add(bowL, bowR, knot);
+  // Sculpted Shimmering 3D Bow Group mounted atop the lid
+  const bowGroup = new THREE.Group();
+  bowGroup.name = 'giftBow';
+  bowGroup.position.set(0, lidH, lidOffsetZ);
+  bowGroup.userData.shimmerBase = ribEmissiveIntensity;
+  bowGroup.userData.ribMat = ribMat;
+  bowGroup.userData.jewelMat = jewelMat;
+
+  const loopGeo = new THREE.TorusGeometry(0.056, 0.015, 10, 20);
+  const tailGeo = new THREE.BoxGeometry(0.032, 0.006, 0.115);
+
+  if (bowStyle === 'pompom') {
+    // Lush 10-loop shimmering rosette pompom bow + glowing faceted crystal core
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const petal = new THREE.Mesh(loopGeo, ribMat);
+      petal.scale.set(0.95, 0.85, 0.72);
+      petal.position.set(Math.cos(a) * 0.048, 0.032, Math.sin(a) * 0.048);
+      petal.rotation.set(0.32, -a + Math.PI / 2, 0.42);
+      bowGroup.add(petal);
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const inner = new THREE.Mesh(loopGeo, ribMat);
+      inner.scale.set(0.68, 0.72, 0.62);
+      inner.position.set(Math.cos(a) * 0.028, 0.058, Math.sin(a) * 0.028);
+      inner.rotation.set(0.18, -a + Math.PI / 2, 0.25);
+      bowGroup.add(inner);
+    }
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), jewelMat);
+    gem.position.set(0, 0.056, 0);
+    bowGroup.add(gem);
+  } else if (bowStyle === 'butterfly') {
+    // Tall 4-wing royal butterfly bow with curled ribbon tails & sparkling clasp
+    const upperL = new THREE.Mesh(loopGeo, ribMat);
+    upperL.scale.set(1.22, 1.05, 0.65);
+    upperL.position.set(-0.058, 0.058, 0);
+    upperL.rotation.set(0.12, 0.18, 0.48);
+
+    const upperR = upperL.clone();
+    upperR.position.x = 0.058;
+    upperR.rotation.set(0.12, -0.18, -0.48);
+
+    const lowerL = new THREE.Mesh(loopGeo, ribMat);
+    lowerL.scale.set(0.92, 0.78, 0.6);
+    lowerL.position.set(-0.046, 0.026, 0.018);
+    lowerL.rotation.set(-0.22, 0.26, 0.82);
+
+    const lowerR = lowerL.clone();
+    lowerR.position.x = 0.046;
+    lowerR.rotation.set(-0.22, -0.26, -0.82);
+
+    const tailL = new THREE.Mesh(tailGeo, ribMat);
+    tailL.position.set(-0.05, 0.008, 0.068);
+    tailL.rotation.set(0.08, -0.46, 0.04);
+
+    const tailR = new THREE.Mesh(tailGeo, ribMat);
+    tailR.position.set(0.05, 0.008, 0.068);
+    tailR.rotation.set(0.08, 0.46, -0.04);
+
+    const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.044, 12), jewelMat);
+    clasp.rotation.x = Math.PI / 2;
+    clasp.position.set(0, 0.036, 0);
+
+    bowGroup.add(upperL, upperR, lowerL, lowerR, tailL, tailR, clasp);
+  } else if (bowStyle === 'star-crown') {
+    // Radiant 5-point metallic star crown bow with glowing center diamond
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.092, 4), ribMat);
+      ray.position.set(Math.cos(a) * 0.046, 0.032, Math.sin(a) * 0.046);
+      ray.rotation.z = -Math.PI / 2 + 0.28;
+      ray.rotation.y = -a;
+      bowGroup.add(ray);
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + Math.PI / 5;
+      const subLoop = new THREE.Mesh(loopGeo, ribMat);
+      subLoop.scale.set(0.62, 0.62, 0.55);
+      subLoop.position.set(Math.cos(a) * 0.034, 0.048, Math.sin(a) * 0.034);
+      subLoop.rotation.set(0.25, -a + Math.PI / 2, 0.35);
+      bowGroup.add(subLoop);
+    }
+    const starJewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), jewelMat);
+    starJewel.scale.set(1, 1.35, 1);
+    starJewel.position.set(0, 0.062, 0);
+    bowGroup.add(starJewel);
+  } else {
+    // Classic sculpted double-loop bow with elegant draping tails + glossy center knot
+    const bowL = new THREE.Mesh(loopGeo, ribMat);
+    bowL.position.set(-0.046, 0.036, 0);
+    bowL.rotation.z = 0.42;
+    const bowR = bowL.clone();
+    bowR.position.x = 0.046;
+    bowR.rotation.z = -0.42;
+
+    const tailL = new THREE.Mesh(tailGeo, ribMat);
+    tailL.position.set(-0.042, 0.008, 0.056);
+    tailL.rotation.set(0.06, -0.42, 0);
+    const tailR = new THREE.Mesh(tailGeo, ribMat);
+    tailR.position.set(0.042, 0.008, 0.056);
+    tailR.rotation.set(0.06, 0.42, 0);
+
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 12), jewelMat);
+    knot.position.set(0, 0.028, 0);
+    bowGroup.add(bowL, bowR, tailL, tailR, knot);
+  }
+
+  lidPivot.add(bowGroup);
 
   // Cream parchment gift card tag dangling from the bow
   const tagMat = new THREE.MeshStandardMaterial({

@@ -16,7 +16,9 @@ import {
   ActiveTab,
   ArMode,
   GIFT_RIBBON_COLORS,
+  GiftBowStyle,
   GiftBoxData,
+  GiftRibbonStyle,
   GiftWrapStyle,
   HolidayMessage,
   LedStripConfig,
@@ -85,6 +87,8 @@ const INITIAL_GIFTS: GiftBoxData[] = [
       'Cada aula foi um presente especial. Desejamos um Natal repleto de descanso, carinho e alegria ao lado da sua família!',
     wrapStyle: 'plaid',
     ribbonColor: '#e6be63',
+    ribbonStyle: 'gold-trim',
+    bowStyle: 'pompom',
     slotIndex: 0,
   },
   {
@@ -95,7 +99,9 @@ const INITIAL_GIFTS: GiftBoxData[] = [
     surpriseMessage:
       'Que a amizade que construímos neste ano continue brilhando em todas as aventuras e projetos do próximo ano letivo.',
     wrapStyle: 'stars',
-    ribbonColor: '#e6be63',
+    ribbonColor: '#e4eef9',
+    ribbonStyle: 'glitter',
+    bowStyle: 'star-crown',
     slotIndex: 1,
   },
   {
@@ -107,6 +113,8 @@ const INITIAL_GIFTS: GiftBoxData[] = [
       'Que o espírito natalino encha nossas férias de histórias incríveis, brincadeiras e paz. Feliz Natal!',
     wrapStyle: 'emerald',
     ribbonColor: '#c92d3d',
+    ribbonStyle: 'striped',
+    bowStyle: 'butterfly',
     slotIndex: 2,
   },
   {
@@ -117,7 +125,9 @@ const INITIAL_GIFTS: GiftBoxData[] = [
     surpriseMessage:
       'Um cartão surpresa escondido debaixo da árvore para lembrar que aprender juntos é o melhor presente de fim de ano.',
     wrapStyle: 'cream',
-    ribbonColor: '#c92d3d',
+    ribbonColor: '#e69ab0',
+    ribbonStyle: 'polka',
+    bowStyle: 'classic',
     slotIndex: 3,
   },
 ];
@@ -159,6 +169,8 @@ export default function App() {
   const [giftMessage, setGiftMessage] = useState('');
   const [giftWrap, setGiftWrap] = useState<GiftWrapStyle>('ruby');
   const [giftRibbon, setGiftRibbon] = useState<string>(GIFT_RIBBON_COLORS[0].hex);
+  const [giftRibbonStyle, setGiftRibbonStyle] = useState<GiftRibbonStyle>('glitter');
+  const [giftBowStyle, setGiftBowStyle] = useState<GiftBowStyle>('pompom');
   const [isSuggestingGiftAi, setIsSuggestingGiftAi] = useState(false);
 
   // Music & lights state
@@ -475,6 +487,8 @@ export default function App() {
       surpriseMessage: cleanMessage,
       wrapStyle: giftWrap,
       ribbonColor: giftRibbon,
+      ribbonStyle: giftRibbonStyle,
+      bowStyle: giftBowStyle,
       slotIndex: nextSlot,
     };
 
@@ -1035,6 +1049,8 @@ export default function App() {
           giftMessage={giftMessage}
           giftWrap={giftWrap}
           giftRibbon={giftRibbon}
+          giftRibbonStyle={giftRibbonStyle}
+          giftBowStyle={giftBowStyle}
           isSuggestingGiftAi={isSuggestingGiftAi}
           onChangeGiftFrom={setGiftFrom}
           onChangeGiftTo={setGiftTo}
@@ -1042,6 +1058,8 @@ export default function App() {
           onChangeGiftMessage={setGiftMessage}
           onChangeGiftWrap={setGiftWrap}
           onChangeGiftRibbon={setGiftRibbon}
+          onChangeGiftRibbonStyle={setGiftRibbonStyle}
+          onChangeGiftBowStyle={setGiftBowStyle}
           onAttachGift={handleAttachGift}
           onSuggestGiftWithAi={handleSuggestGiftWithAi}
           onOpenGiftCard={handleOpenGiftCard}

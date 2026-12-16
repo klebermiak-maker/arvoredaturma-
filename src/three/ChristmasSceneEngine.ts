@@ -906,7 +906,7 @@ export class ChristmasSceneEngine {
 
     for (const gift of gifts) {
       const existing = this.giftMeshes.get(gift.id);
-      const signature = `${gift.wrapStyle}:${gift.ribbonColor}:${gift.slotIndex}`;
+      const signature = `${gift.wrapStyle}:${gift.ribbonColor}:${gift.ribbonStyle ?? 'satin'}:${gift.bowStyle ?? 'classic'}:${gift.slotIndex}`;
       if (!existing || existing.userData.signature !== signature) {
         if (existing) {
           this.tree.giftsGroup.remove(existing);
@@ -1295,6 +1295,7 @@ export class ChristmasSceneEngine {
       }
     }
 
+    let giftIdx = 0;
     for (const [giftId, giftGroup] of this.giftMeshes.entries()) {
       const isOpen = giftId === this.openGiftId;
       const lidPivot = giftGroup.getObjectByName('lidPivot');
@@ -1302,6 +1303,20 @@ export class ChristmasSceneEngine {
       if (lidPivot) {
         const targetAngle = isOpen ? -1.18 : 0;
         lidPivot.rotation.x = THREE.MathUtils.damp(lidPivot.rotation.x, targetAngle, 7.5, dt);
+        const bowGroup = lidPivot.getObjectByName('giftBow');
+        if (bowGroup) {
+          const ribMat = bowGroup.userData.ribMat as THREE.MeshPhysicalMaterial | undefined;
+          const jewelMat = bowGroup.userData.jewelMat as THREE.MeshPhysicalMaterial | undefined;
+          const shimmerBase = (bowGroup.userData.shimmerBase as number) ?? 0.08;
+          const glint = 0.5 + 0.5 * Math.sin(elapsed * 3.6 + giftIdx * 1.35);
+          if (ribMat) {
+            ribMat.emissiveIntensity =
+              shimmerBase + glint * (shimmerBase > 0.2 ? 0.24 : 0.08) + metrics.beatPulse * 0.14;
+          }
+          if (jewelMat) {
+            jewelMat.emissiveIntensity = 0.36 + glint * 0.45 + metrics.beatPulse * 0.35;
+          }
+        }
       }
       if (card) {
         card.visible = isOpen || (lidPivot ? lidPivot.rotation.x < -0.15 : false);
@@ -1309,6 +1324,7 @@ export class ChristmasSceneEngine {
         card.position.y = THREE.MathUtils.damp(card.position.y, targetY, 6.5, dt);
         card.rotation.y = isOpen ? Math.sin(elapsed * 1.4) * 0.18 : 0;
       }
+      giftIdx++;
     }
 
     // 4. Update Aurora Shader

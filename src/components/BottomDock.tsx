@@ -16,9 +16,13 @@ import {
 } from 'lucide-react';
 import {
   ActiveTab,
+  GIFT_BOW_STYLES,
   GIFT_RIBBON_COLORS,
+  GIFT_RIBBON_STYLES,
   GIFT_WRAP_OPTIONS,
+  GiftBowStyle,
   GiftBoxData,
+  GiftRibbonStyle,
   GiftWrapStyle,
   HolidayMessage,
   LED_SPEED_PRESETS,
@@ -116,6 +120,8 @@ interface BottomDockProps {
   giftMessage: string;
   giftWrap: GiftWrapStyle;
   giftRibbon: string;
+  giftRibbonStyle: GiftRibbonStyle;
+  giftBowStyle: GiftBowStyle;
   isSuggestingGiftAi: boolean;
   onChangeGiftFrom: (v: string) => void;
   onChangeGiftTo: (v: string) => void;
@@ -123,6 +129,8 @@ interface BottomDockProps {
   onChangeGiftMessage: (v: string) => void;
   onChangeGiftWrap: (w: GiftWrapStyle) => void;
   onChangeGiftRibbon: (hex: string) => void;
+  onChangeGiftRibbonStyle: (s: GiftRibbonStyle) => void;
+  onChangeGiftBowStyle: (b: GiftBowStyle) => void;
   onAttachGift: () => void;
   onSuggestGiftWithAi: () => void;
   onOpenGiftCard: (id: string) => void;
@@ -402,7 +410,7 @@ export function BottomDock(props: BottomDockProps) {
               </div>
             </div>
 
-            {/* Row 2: Wrap Paper & Ribbon Swatches + Attached Gifts Quick Opener */}
+            {/* Row 2: Wrap Paper & Ribbon Colors + Attached Gifts Quick Opener */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-white/8">
               <div className="flex flex-wrap items-center gap-4">
                 {/* Wrapping paper swatches */}
@@ -430,7 +438,7 @@ export function BottomDock(props: BottomDockProps) {
 
                 {/* Ribbon color swatches */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-[#8ea0b2] mr-0.5">Laço:</span>
+                  <span className="text-[11px] text-[#8ea0b2] mr-0.5">Cor da Fita:</span>
                   {GIFT_RIBBON_COLORS.map((r) => {
                     const selected = props.giftRibbon === r.hex;
                     return (
@@ -438,7 +446,7 @@ export function BottomDock(props: BottomDockProps) {
                         key={r.id}
                         type="button"
                         title={r.label}
-                        aria-label={`Laço ${r.label}`}
+                        aria-label={`Cor da fita ${r.label}`}
                         onClick={() => props.onChangeGiftRibbon(r.hex)}
                         className={`w-5 h-5 rounded-full transition-transform cursor-pointer ${
                           selected
@@ -457,7 +465,7 @@ export function BottomDock(props: BottomDockProps) {
                 <span className="font-mono-tabular text-[11px] text-[#9cb0c2] shrink-0 mr-1">
                   {props.gifts.length}/12
                 </span>
-                {props.gifts.slice(0, 5).map((g) => (
+                {props.gifts.slice(0, 4).map((g) => (
                   <button
                     key={g.id}
                     type="button"
@@ -465,14 +473,63 @@ export function BottomDock(props: BottomDockProps) {
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#e5edf5] bg-white/6 hover:bg-white/14 border border-white/10 rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                   >
                     <Gift className="w-3 h-3 text-[#d8b36a]" />
-                    <span className="max-w-[96px] truncate">Para {g.toName}</span>
+                    <span className="max-w-[90px] truncate">Para {g.toName}</span>
                   </button>
                 ))}
-                {props.gifts.length > 5 ? (
+                {props.gifts.length > 4 ? (
                   <span className="text-[11px] text-[#8ea0b2] whitespace-nowrap">
-                    +{props.gifts.length - 5} sob a árvore
+                    +{props.gifts.length - 4} sob a árvore
                   </span>
                 ) : null}
+              </div>
+            </div>
+
+            {/* Row 3: Decorative Ribbon Finish & Shimmering 3D Bow Style */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/8">
+              <div className="flex items-center gap-2 overflow-x-auto">
+                <span className="text-[11px] text-[#8ea0b2] shrink-0">Fita Decorativa:</span>
+                <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg">
+                  {GIFT_RIBBON_STYLES.map((st) => {
+                    const active = props.giftRibbonStyle === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => props.onChangeGiftRibbonStyle(st.id)}
+                        className={`px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-white/16 text-[#f6f2ea] font-semibold'
+                            : 'text-[#a8bacb] hover:text-[#f6f2ea]'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 overflow-x-auto">
+                <span className="text-[11px] text-[#8ea0b2] shrink-0">Laço Brilhante:</span>
+                <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg">
+                  {GIFT_BOW_STYLES.map((bow) => {
+                    const active = props.giftBowStyle === bow.id;
+                    return (
+                      <button
+                        key={bow.id}
+                        type="button"
+                        onClick={() => props.onChangeGiftBowStyle(bow.id)}
+                        className={`px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#d8b36a] text-[#07111a] font-semibold'
+                            : 'text-[#a8bacb] hover:text-[#f6f2ea]'
+                        }`}
+                      >
+                        {bow.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>

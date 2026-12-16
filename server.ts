@@ -38,6 +38,8 @@ interface GiftPayload {
   surpriseMessage: string;
   wrapStyle: string;
   ribbonColor: string;
+  ribbonStyle?: string;
+  bowStyle?: string;
   slotIndex: number;
 }
 
@@ -327,6 +329,8 @@ async function startServer() {
             surpriseMessage: String(g.surpriseMessage || '').slice(0, 360),
             wrapStyle: String(g.wrapStyle || 'plaid').slice(0, 20),
             ribbonColor: String(g.ribbonColor || '#e6be63').slice(0, 20),
+            ribbonStyle: String(g.ribbonStyle || 'satin').slice(0, 20),
+            bowStyle: String(g.bowStyle || 'classic').slice(0, 20),
             slotIndex: Number.isFinite(Number(g.slotIndex)) ? Number(g.slotIndex) % 12 : idx % 12,
           }))
         : [];

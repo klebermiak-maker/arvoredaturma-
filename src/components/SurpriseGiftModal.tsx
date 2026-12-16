@@ -1,5 +1,10 @@
 import { Gift, Trash2, X } from 'lucide-react';
-import { GIFT_WRAP_OPTIONS, GiftBoxData } from '../types';
+import {
+  GIFT_BOW_STYLES,
+  GIFT_RIBBON_STYLES,
+  GIFT_WRAP_OPTIONS,
+  GiftBoxData,
+} from '../types';
 
 interface SurpriseGiftModalProps {
   gift: GiftBoxData | null;
@@ -16,24 +21,37 @@ export function SurpriseGiftModal({
 
   const wrapLabel =
     GIFT_WRAP_OPTIONS.find((w) => w.id === gift.wrapStyle)?.label ?? 'Embrulho Festivo';
+  const ribbonStyleLabel =
+    GIFT_RIBBON_STYLES.find((s) => s.id === (gift.ribbonStyle ?? 'satin'))?.label ?? 'Cetim';
+  const bowLabel =
+    GIFT_BOW_STYLES.find((b) => b.id === (gift.bowStyle ?? 'classic'))?.label ?? 'Clássico';
+
+  const topRibbonBackground =
+    gift.ribbonStyle === 'striped'
+      ? `repeating-linear-gradient(135deg, ${gift.ribbonColor} 0px, ${gift.ribbonColor} 10px, rgba(255,244,210,0.85) 10px, rgba(255,244,210,0.85) 16px)`
+      : gift.ribbonStyle === 'glitter'
+        ? `linear-gradient(90deg, ${gift.ribbonColor}, #fff3c4, ${gift.ribbonColor}, #fff3c4)`
+        : gift.ribbonColor;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040a10]/78">
       <div className="w-full max-w-lg bg-[#0d1c29] border border-[#d8b36a]/45 rounded-2xl overflow-hidden shadow-2xl">
         {/* Top Ribbon Strip */}
         <div
-          className="h-2 w-full"
-          style={{ backgroundColor: gift.ribbonColor }}
+          className="h-2.5 w-full"
+          style={{ background: topRibbonBackground }}
           aria-hidden="true"
         />
 
         <div className="p-6 md:p-7">
           <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-2 text-xs text-[#e2b959]">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#e2b959]">
               <Gift className="w-4 h-4 shrink-0" />
               <span>Cartão Surpresa</span>
               <span aria-hidden="true">·</span>
-              <span className="text-[#9cb0c2]">{wrapLabel}</span>
+              <span className="text-[#9cb0c2]">
+                {wrapLabel} · Fita {ribbonStyleLabel} · Laço {bowLabel}
+              </span>
             </div>
             <button
               type="button"

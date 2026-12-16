@@ -8,6 +8,10 @@ export interface ProceduralTexturePack {
   contactShadowMap: THREE.CanvasTexture;
   giftPlaidMap: THREE.CanvasTexture;
   giftStarMap: THREE.CanvasTexture;
+  ribbonGlitterMap: THREE.CanvasTexture;
+  ribbonStripeMap: THREE.CanvasTexture;
+  ribbonGoldTrimMap: THREE.CanvasTexture;
+  ribbonPolkaMap: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -149,6 +153,110 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   giftStarMap.colorSpace = THREE.SRGBColorSpace;
   giftStarMap.anisotropy = maxAnisotropy;
 
+  // 8. Shimmering Micro-Glitter Decorative Ribbon Texture (tintable with any ribbon color)
+  const glitterCanvas = document.createElement('canvas');
+  glitterCanvas.width = 256;
+  glitterCanvas.height = 256;
+  const glCtx = glitterCanvas.getContext('2d')!;
+  glCtx.fillStyle = '#cfcfcf';
+  glCtx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 620; i++) {
+    const gx = ((i * 73) % 251) + 2;
+    const gy = ((i * 137) % 251) + 2;
+    const size = (i % 4 === 0 ? 4.2 : 2.2);
+    glCtx.fillStyle =
+      i % 5 === 0
+        ? 'rgba(255, 252, 232, 0.96)'
+        : i % 3 === 0
+          ? 'rgba(255, 240, 185, 0.85)'
+          : 'rgba(255, 255, 255, 0.55)';
+    glCtx.fillRect(gx, gy, size, size);
+  }
+  const ribbonGlitterMap = new THREE.CanvasTexture(glitterCanvas);
+  ribbonGlitterMap.colorSpace = THREE.SRGBColorSpace;
+  ribbonGlitterMap.wrapS = THREE.RepeatWrapping;
+  ribbonGlitterMap.wrapT = THREE.RepeatWrapping;
+  ribbonGlitterMap.repeat.set(2, 2);
+  ribbonGlitterMap.anisotropy = maxAnisotropy;
+
+  // 9. Diagonal Festive Striped Ribbon Texture
+  const stripeCanvas = document.createElement('canvas');
+  stripeCanvas.width = 256;
+  stripeCanvas.height = 256;
+  const stCtx = stripeCanvas.getContext('2d')!;
+  stCtx.fillStyle = '#d8d8d8';
+  stCtx.fillRect(0, 0, 256, 256);
+  stCtx.fillStyle = '#ffffff';
+  for (let i = -256; i < 512; i += 44) {
+    stCtx.beginPath();
+    stCtx.moveTo(i, 0);
+    stCtx.lineTo(i + 18, 0);
+    stCtx.lineTo(i + 18 + 256, 256);
+    stCtx.lineTo(i + 256, 256);
+    stCtx.closePath();
+    stCtx.fill();
+  }
+  stCtx.strokeStyle = 'rgba(255, 232, 158, 0.9)';
+  stCtx.lineWidth = 3;
+  for (let i = -256; i < 512; i += 44) {
+    stCtx.beginPath();
+    stCtx.moveTo(i + 20, 0);
+    stCtx.lineTo(i + 20 + 256, 256);
+    stCtx.stroke();
+  }
+  const ribbonStripeMap = new THREE.CanvasTexture(stripeCanvas);
+  ribbonStripeMap.colorSpace = THREE.SRGBColorSpace;
+  ribbonStripeMap.wrapS = THREE.RepeatWrapping;
+  ribbonStripeMap.wrapT = THREE.RepeatWrapping;
+  ribbonStripeMap.repeat.set(2, 2);
+  ribbonStripeMap.anisotropy = maxAnisotropy;
+
+  // 10. Velvet/Satin Ribbon with Brushed Gold Edge Piping
+  const trimCanvas = document.createElement('canvas');
+  trimCanvas.width = 256;
+  trimCanvas.height = 256;
+  const trCtx = trimCanvas.getContext('2d')!;
+  trCtx.fillStyle = '#d2d2d2';
+  trCtx.fillRect(0, 0, 256, 256);
+  const goldGrad = trCtx.createLinearGradient(0, 0, 0, 256);
+  goldGrad.addColorStop(0, '#fff2ba');
+  goldGrad.addColorStop(0.5, '#f2ca68');
+  goldGrad.addColorStop(1, '#fff2ba');
+  trCtx.fillStyle = goldGrad;
+  trCtx.fillRect(0, 0, 256, 30);
+  trCtx.fillRect(0, 226, 256, 30);
+  trCtx.fillRect(0, 0, 30, 256);
+  trCtx.fillRect(226, 0, 30, 256);
+  const ribbonGoldTrimMap = new THREE.CanvasTexture(trimCanvas);
+  ribbonGoldTrimMap.colorSpace = THREE.SRGBColorSpace;
+  ribbonGoldTrimMap.wrapS = THREE.RepeatWrapping;
+  ribbonGoldTrimMap.wrapT = THREE.RepeatWrapping;
+  ribbonGoldTrimMap.anisotropy = maxAnisotropy;
+
+  // 11. Starry Polka Decorative Ribbon Texture
+  const polkaCanvas = document.createElement('canvas');
+  polkaCanvas.width = 256;
+  polkaCanvas.height = 256;
+  const pkCtx = polkaCanvas.getContext('2d')!;
+  pkCtx.fillStyle = '#cccccc';
+  pkCtx.fillRect(0, 0, 256, 256);
+  pkCtx.fillStyle = '#fff9df';
+  for (let y = 20; y < 256; y += 44) {
+    for (let x = 20; x < 256; x += 44) {
+      const shift = (Math.floor(y / 44) % 2) * 22;
+      const cx = (x + shift) % 256;
+      pkCtx.beginPath();
+      pkCtx.arc(cx, y, 5.5, 0, Math.PI * 2);
+      pkCtx.fill();
+    }
+  }
+  const ribbonPolkaMap = new THREE.CanvasTexture(polkaCanvas);
+  ribbonPolkaMap.colorSpace = THREE.SRGBColorSpace;
+  ribbonPolkaMap.wrapS = THREE.RepeatWrapping;
+  ribbonPolkaMap.wrapT = THREE.RepeatWrapping;
+  ribbonPolkaMap.repeat.set(2, 2);
+  ribbonPolkaMap.anisotropy = maxAnisotropy;
+
   return {
     candyCaneMap,
     barkMap,
@@ -157,6 +265,10 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     contactShadowMap,
     giftPlaidMap,
     giftStarMap,
+    ribbonGlitterMap,
+    ribbonStripeMap,
+    ribbonGoldTrimMap,
+    ribbonPolkaMap,
     dispose: () => {
       candyCaneMap.dispose();
       barkMap.dispose();
@@ -165,6 +277,10 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       contactShadowMap.dispose();
       giftPlaidMap.dispose();
       giftStarMap.dispose();
+      ribbonGlitterMap.dispose();
+      ribbonStripeMap.dispose();
+      ribbonGoldTrimMap.dispose();
+      ribbonPolkaMap.dispose();
     },
   };
 }

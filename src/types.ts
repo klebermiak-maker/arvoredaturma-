@@ -19,6 +19,10 @@ export type ArMode = 'off' | 'webxr' | 'camera-ar' | 'desk-preview';
 
 export type GiftWrapStyle = 'plaid' | 'stars' | 'emerald' | 'cream' | 'ruby' | 'gold';
 
+export type GiftRibbonStyle = 'satin' | 'glitter' | 'striped' | 'gold-trim' | 'polka';
+
+export type GiftBowStyle = 'classic' | 'pompom' | 'butterfly' | 'star-crown';
+
 export type LedStripTheme = 'rainbow' | 'christmas' | 'aurora' | 'gold-ice' | 'candy' | 'custom';
 
 export type LedStripPattern = 'wave' | 'pulse' | 'chase' | 'twinkle' | 'strobe';
@@ -53,6 +57,8 @@ export interface GiftBoxData {
   surpriseMessage: string;
   wrapStyle: GiftWrapStyle;
   ribbonColor: string;
+  ribbonStyle?: GiftRibbonStyle;
+  bowStyle?: GiftBowStyle;
   slotIndex: number;
 }
 
@@ -168,9 +174,27 @@ export const GIFT_WRAP_OPTIONS: { id: GiftWrapStyle; label: string; swatch: stri
 export const GIFT_RIBBON_COLORS: { id: string; label: string; hex: string }[] = [
   { id: 'gold', label: 'Ouro', hex: '#e6be63' },
   { id: 'crimson', label: 'Carmim', hex: '#c92d3d' },
-  { id: 'ivory', label: 'Marfim', hex: '#f4efe6' },
+  { id: 'silver', label: 'Prata', hex: '#e4eef9' },
   { id: 'emerald', label: 'Verde', hex: '#1e8a5c' },
   { id: 'sapphire', label: 'Azul', hex: '#3b7dd8' },
+  { id: 'rosegold', label: 'Rosa Ouro', hex: '#e69ab0' },
+  { id: 'amethyst', label: 'Ametista', hex: '#9c66e6' },
+  { id: 'ivory', label: 'Marfim', hex: '#f4efe6' },
+];
+
+export const GIFT_RIBBON_STYLES: { id: GiftRibbonStyle; label: string }[] = [
+  { id: 'satin', label: 'Cetim' },
+  { id: 'glitter', label: 'Glitter' },
+  { id: 'striped', label: 'Listrada' },
+  { id: 'gold-trim', label: 'Borda Ouro' },
+  { id: 'polka', label: 'Poá Estelar' },
+];
+
+export const GIFT_BOW_STYLES: { id: GiftBowStyle; label: string }[] = [
+  { id: 'classic', label: 'Clássico' },
+  { id: 'pompom', label: 'Pompom' },
+  { id: 'butterfly', label: 'Borboleta' },
+  { id: 'star-crown', label: 'Estrela' },
 ];
 
 export const LED_STRIP_THEMES: {
